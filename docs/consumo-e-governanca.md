@@ -49,20 +49,22 @@ Ficam de fora da regra, de propósito, os gabaritos independentes: os scripts de
 
 ### Vocabulário: como uma pergunta livre chega à métrica
 
-Além das fórmulas, a camada semântica declara o **vocabulário** com que uma pergunta identifica métricas e dimensões. O `metra.json` publica esse vocabulário, e o agente do Pages o usa para montar a consulta, sem lista própria de termos.
+Além das fórmulas, a camada semântica declara o **vocabulário** com que uma pergunta identifica métricas e dimensões. O `metra.json` publica esse vocabulário para o agente do Pages, e o assistente Text-to-SQL do painel Streamlit (`src/app/text_to_sql.py`) lê exatamente a mesma definição (`catalogo()` e `catalogo_dimensoes()`), sem lista própria de termos.
 
-- **Sinônimos das métricas** (`config.meta.sinonimos` em cada métrica de `metricas.yml`): "salário", "remuneração", "paga", "piores salários" identificam o salário médio de admissão; "contratações" e "contratou", as admissões; "demissões" e "demitiu", os desligamentos; "gerou empregos", o saldo; "rotatividade" e "turnover", o índice de fluxos pareados. As medidas técnicas (`soma_salarios_admissao`) não têm sinônimos e não são pedidas diretamente.
-- **Dimensões de consulta** (`config.meta.dimensoes_consulta` no modelo semântico): seção CNAE, UF, capital/interior, mês, ano, sexo, raça/cor, escolaridade e faixa etária. Cada uma tem rótulo, sinônimos ("setor", "estado", "competência"…) e as coleções do `metra.json` que a contêm. Os eixos demográficos só existem em `perfis` e nunca se cruzam.
+- **Sinônimos das métricas** (`config.meta.sinonimos` em cada métrica de `metricas.yml`): "salário", "média salarial", "remuneração", "paga", "piores salários" identificam o salário médio de admissão; "contratações", "contratou" e "conseguir emprego", as admissões; "demissões", "demitiu" e "demitidas", os desligamentos; "gerou empregos", "foram criados", "cresce" e "crescimento", o saldo; "rotatividade" e "turnover", o índice de fluxos pareados. As medidas técnicas (`soma_salarios_admissao`) não têm sinônimos e não são pedidas diretamente.
+- **Dimensões de consulta** (`config.meta.dimensoes_consulta` no modelo semântico): seção CNAE, UF, capital/interior, mês, ano, sexo, raça/cor, escolaridade e faixa etária. Cada uma tem rótulo, sinônimos ("setor", "estado", "competência"…) e as coleções do `metra.json` que a contêm. Os eixos demográficos só existem em `perfis` e nunca se cruzam. No painel interno Streamlit (sobre a Gold completa), o planejador suporta ainda o ranking oficial por ocupação CBO 2002 (`codigo_cbo`, `is_cadastro_oficial = TRUE`, limiar $\ge 5$ registros válidos).
 
-O agente decompõe a pergunta em **métrica + operação + dimensão + filtros**. A métrica e a dimensão saem do vocabulário; as operações são maior/menor, top N, ranking, total e evolução no tempo; os filtros são UF, ano e seção. Em seguida, ele escolhe a coleção que contém todas as dimensões pedidas, preferindo a geografia, que tem menos supressão, e recompõe as médias ponderadas. Exemplos:
+Os agentes decompõem a pergunta em **métrica + operação + dimensão + filtros**. A métrica e a dimensão saem do vocabulário; as operações cobrem maior/máximo, menor/mínimo, top N, ranking, comparação (inclusive multi-ano como `2023 vs 2024` e multi-métrica entre UFs), total direto e evolução no tempo; os filtros cobrem UF, capital nomeada (Goiânia, Cuiabá, Campo Grande e Brasília), ano(s) e seção CNAE (desambiguando escolaridade como *"ensino superior"* da seção P de Educação). Em seguida, o agente do Pages escolhe a coleção que contém todas as dimensões pedidas, preferindo a geografia (menor supressão), e recompõe as médias ponderadas; no Streamlit, o SQL é compilado com `expressao()` da camada semântica e validado por `validar_sql_seguro`. Exemplos:
 
 | Pergunta | Métrica | Operação | Dimensão | Filtros |
 |---|---|---|---|---|
 | Qual o maior salário? | salário médio de admissão | maior | seção CNAE (padrão) | — |
-| Qual estado paga menos? | salário médio de admissão | menor | UF | — |
-| Quais os 3 setores que mais contrataram em GO? | admissões | top 3 | seção CNAE | UF = GO |
+| Qual profissão paga mais? *(Streamlit)* | salário médio de admissão | maior | ocupação CBO 2002 ($\ge 5$) | — |
+| Qual setor mais cresce em Goiás? | saldo líquido | maior | seção CNAE | UF = GO |
+| Qual o salário médio em Goiânia? | salário médio de admissão | total | — | UF = GO, capital = sim |
+| Compare os estados do Centro-Oeste | multi-métrica (saldo, fluxos, salário) | comparação | UF | — |
+| Saldo de empregos em 2023 vs 2024 | saldo líquido | comparação | ano | anos = 2023, 2024 |
 | Qual mês teve mais demissões em 2024? | desligamentos | maior | mês | ano = 2024 |
-| Quantas admissões houve em MT em 2025? | admissões | total | — | UF = MT, ano = 2025 |
 | Evolução do saldo no DF | saldo líquido | evolução | mês | UF = DF |
 
 Quando a pergunta não indica o recorte do ranking, o agente usa a seção CNAE e diz isso na resposta. Para "maior salário", ele também explica que o **salário individual máximo não é publicado**: o canal público só divulga médias de grupos com pelo menos 5 salários válidos, e os salários isolados extremos da base, como uma admissão de R$ 2,3 milhões, costumam ser erros de registro.

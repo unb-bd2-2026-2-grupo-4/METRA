@@ -119,6 +119,27 @@ class BuscaSemanticaCBOTest(unittest.TestCase):
         self.assertTrue(all(r.is_cadastro_oficial for r in res_oficiais))
         self.assertNotIn("999999", [r.codigo_cbo for r in res_oficiais])
 
+    def test_qualidade_scores_v2_ocupacoes_cotidianas_e_consulta_sem_sentido(self) -> None:
+        prog = self.indice.buscar_semantico("programador", top_k=3)
+        self.assertEqual(prog[0].codigo_cbo, "317110")
+        self.assertGreaterEqual(prog[0].score, 0.93)
+
+        dev = self.indice.buscar_semantico("desenvolvedor", top_k=3)
+        self.assertIn(dev[0].codigo_cbo, {"212405", "317110"})
+        self.assertGreaterEqual(dev[0].score, 0.82)
+
+        uber = self.indice.buscar_semantico("motorista de uber", top_k=3)
+        self.assertEqual(uber[0].codigo_cbo, "782305")
+        self.assertGreaterEqual(uber[0].score, 0.90)
+
+        garcom = self.indice.buscar_semantico("garcom", top_k=5)
+        self.assertEqual(garcom[0].codigo_cbo, "513405")
+        self.assertGreaterEqual(garcom[0].score, 0.95)
+        self.assertNotIn("848510", [r.codigo_cbo for r in garcom])  # Açougueiro fora do Top-5 de garçom
+
+        ruido = self.indice.buscar_semantico("xyzqwerty123", top_k=3)
+        self.assertTrue(not ruido or ruido[0].score < 0.35)
+
 
 class BancoAnaliticoSegurancaTest(unittest.TestCase):
     def test_metra_duckdb_relativo_alinhado_com_dbt_profiles(self) -> None:
@@ -306,6 +327,67 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
             self.assertFalse(resp.suportada)
             self.assertEqual(resp.intencao, "nao_suportada")
             self.assertEqual(resp.linhas, [])
+
+    def test_consultas_semanticas_livres_e_ranking_oficial_cbo(self) -> None:
+        # 1. "Qual o maior salário?" e "Qual setor paga o maior salário?" -> ranking semântico por CNAE
+        resp_maior = self.assistente.responder(self.conn, "Qual o maior salário?")
+        self.assertTrue(resp_maior.suportada)
+        self.assertEqual(resp_maior.intencao, "consulta_semantica")
+        self.assertEqual(resp_maior.filtros_aplicados.get("metrica_semantica"), "salario_medio_admissao")
+        self.assertEqual(resp_maior.filtros_aplicados.get("dimensao_semantica"), "codigo_secao")
+        self.assertTrue(resp_maior.linhas)
+
+        resp_setor = self.assistente.responder(self.conn, "Qual setor paga o maior salário?")
+        self.assertEqual(resp_setor.intencao, "consulta_semantica")
+        self.assertEqual(resp_setor.linhas, resp_maior.linhas)
+
+        # 2. "Qual profissão paga mais?" -> ranking oficial de ocupações CBO (n >= 5), nunca busca "paga"
+        resp_prof = self.assistente.responder(self.conn, "Qual profissão paga mais?")
+        self.assertTrue(resp_prof.suportada)
+        self.assertEqual(resp_prof.intencao, "consulta_semantica")
+        self.assertEqual(resp_prof.filtros_aplicados.get("dimensao_semantica"), "codigo_cbo")
+        self.assertEqual(resp_prof.ocupacoes_resolvidas, [])
+        self.assertTrue(resp_prof.linhas)
+        # Todas as ocupações do ranking têm >= 5 salários válidos
+        idx_qtd = resp_prof.colunas.index("qtd_salarios_admissao")
+        self.assertTrue(all(linha[idx_qtd] >= 5 for linha in resp_prof.linhas))
+
+        # 3. "Qual o maior salário de programador?" -> extrai "programador" limpo (sem "maior")
+        resp_prog = self.assistente.responder(self.conn, "Qual o maior salário de programador?")
+        self.assertTrue(resp_prog.suportada)
+        self.assertEqual(resp_prog.intencao, "cbo_ocupacao")
+        self.assertEqual(resp_prog.filtros_aplicados.get("termo_ocupacao"), "programador")
+        self.assertEqual(resp_prog.ocupacoes_resolvidas[0]["codigo_cbo"], "317110")
+
+        # 4. Ranking por UF, série temporal, comparação de anos e total direto
+        resp_uf = self.assistente.responder(self.conn, "Qual estado gerou mais empregos?")
+        self.assertEqual(resp_uf.intencao, "consulta_semantica")
+        self.assertEqual(resp_uf.filtros_aplicados.get("dimensao_semantica"), "sigla_uf")
+        self.assertEqual(len(resp_uf.linhas), 4)
+
+        resp_serie = self.assistente.responder(self.conn, "Evolução do saldo no DF")
+        self.assertEqual(resp_serie.intencao, "consulta_semantica")
+        self.assertEqual(resp_serie.filtros_aplicados.get("operacao_semantica"), "serie")
+        self.assertGreater(len(resp_serie.linhas), 1)
+
+        resp_anos = self.assistente.responder(self.conn, "Saldo de empregos em 2023 vs 2024")
+        self.assertEqual(resp_anos.intencao, "consulta_semantica")
+        self.assertEqual([linha[0] for linha in resp_anos.linhas], ["2023", "2024"])
+
+        resp_total = self.assistente.responder(self.conn, "Qual a média salarial no DF?")
+        self.assertEqual(resp_total.intencao, "consulta_semantica")
+        self.assertEqual(resp_total.filtros_aplicados.get("operacao_semantica"), "total")
+        self.assertEqual(len(resp_total.linhas), 1)
+
+        # 5. Escolaridade ("ensino superior") não confunde com seção P; plurais de raça vão para P5
+        resp_esc = self.assistente.responder(self.conn, "Qual o salário médio de quem tem ensino superior?")
+        self.assertEqual(resp_esc.intencao, "p5_perfil_remuneracao")
+        self.assertEqual(resp_esc.filtros_aplicados.get("eixo"), "escolaridade")
+        self.assertNotIn("codigo_secao", resp_esc.filtros_aplicados)
+
+        resp_raca = self.assistente.responder(self.conn, "Qual a diferença salarial entre brancos e pretos?")
+        self.assertEqual(resp_raca.intencao, "p5_perfil_remuneracao")
+        self.assertEqual(resp_raca.filtros_aplicados.get("eixo"), "raca_cor")
 
 
 if __name__ == "__main__":
