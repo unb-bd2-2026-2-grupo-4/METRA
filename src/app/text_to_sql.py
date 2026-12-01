@@ -380,15 +380,22 @@ def _extrair_filtros_pergunta(pergunta: str) -> dict[str, Any]:
     norm = normalizar_texto(pergunta)
     filtros: dict[str, Any] = {}
 
-    # UF
+    # UF(s) — suporta comparação entre múltiplas UFs ("compare DF e GO", "GO vs MT")
+    ufs_encontradas: list[str] = []
     if _contem_termo(norm, ("distrito federal", "brasilia", "df")):
-        filtros["sigla_uf"] = "DF"
-    elif _contem_termo(norm, ("goias", "goiania", "go")):
-        filtros["sigla_uf"] = "GO"
-    elif _contem_termo(norm, ("mato grosso do sul", "campo grande", "ms")):
-        filtros["sigla_uf"] = "MS"
-    elif _contem_termo(norm, ("mato grosso", "cuiaba", "mt")):
-        filtros["sigla_uf"] = "MT"
+        ufs_encontradas.append("DF")
+    if _contem_termo(norm, ("goias", "goiania", "go")):
+        ufs_encontradas.append("GO")
+    if _contem_termo(norm, ("mato grosso do sul", "campo grande", "ms")):
+        ufs_encontradas.append("MS")
+    norm_sem_ms = re.sub(r"\bmato grosso do sul\b", " ", norm)
+    if _contem_termo(norm_sem_ms, ("mato grosso", "cuiaba", "mt")):
+        ufs_encontradas.append("MT")
+
+    if len(ufs_encontradas) == 1:
+        filtros["sigla_uf"] = ufs_encontradas[0]
+    elif len(ufs_encontradas) > 1:
+        filtros["ufs"] = ufs_encontradas
 
     # Ano(s) (2023 a 2026)
     anos = sorted({int(a) for a in re.findall(r"\b(202[3-6])\b", norm)})
@@ -799,6 +806,20 @@ def _detectar_operacao_semantica(norm: str) -> dict[str, Any] | None:
         limite = NUMEROS_POR_EXTENSO.get(bruto_n) or int(bruto_n)
         limite = max(1, min(limite, 25))
 
+    if re.search(r"\b(evolucao|evoluiu|evoluiram|evoluindo|ao longo|tendencia|historico|serie|subiu|caiu|aumentou|diminuiu|melhorou|piorou|variacao|variou|mudou)\b", norm):
+        tendencia_anual = bool(
+            re.search(r"\b(subiu|caiu|aumentou|diminuiu|melhorou|piorou|evoluiram)\b", norm)
+            and not re.search(r"\b(mes|meses|mensal)\b", norm)
+        )
+        return {
+            "tipo": "serie",
+            "direcao": "asc",
+            "limite": None,
+            "completo": True,
+            "comparar": False,
+            "tendencia_anual": tendencia_anual,
+        }
+
     menor = bool(re.search(r"\b(menor|menores|minimo|minima|minimos|minimas|mais baix[oa]s?|pior|piores|menos)\b", norm))
     maior = bool(re.search(r"\b(maior|maiores|maximo|maxima|maximos|maximas|mais alt[oa]s?|melhor|melhores|lider|lidera|lideram|recorde|pico|topo|top|mais|primeir[oa]s)\b", norm))
     if menor or maior or limite is not None:
@@ -808,10 +829,7 @@ def _detectar_operacao_semantica(norm: str) -> dict[str, Any] | None:
         comparar = bool(re.search(r"\b(compare|comparar|comparacao|comparativo|versus|vs)\b", norm))
         return {"tipo": "ranking", "direcao": "desc", "limite": None, "completo": True, "comparar": comparar}
 
-    if re.search(r"\b(evolucao|evoluiu|ao longo|tendencia|historico|serie)\b", norm):
-        return {"tipo": "serie", "direcao": "asc", "limite": None, "completo": True, "comparar": False}
-
-    if re.search(r"\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir)\b", norm):
+    if re.search(r"\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir|panorama|resumo|visao geral|situacao|cenario|como esta)\b", norm):
         return {"tipo": "total", "direcao": "desc", "limite": None, "completo": False, "comparar": False}
 
     return None
@@ -832,10 +850,7 @@ def planejar_consulta_semantica(
     filtros_efetivos = dict(filtros) if filtros is not None else _extrair_filtros_pergunta(pergunta)
     operacao = _detectar_operacao_semantica(norm)
     anos_comparados = filtros_efetivos.get("anos") if isinstance(filtros_efetivos.get("anos"), list) and len(filtros_efetivos["anos"]) >= 2 else None
-    if operacao is None and anos_comparados:
-        operacao = {"tipo": "serie", "direcao": "asc", "limite": None, "completo": True, "comparar": True}
-    if operacao is None:
-        return None
+    ufs_comparadas = filtros_efetivos.get("ufs") if isinstance(filtros_efetivos.get("ufs"), list) and len(filtros_efetivos["ufs"]) >= 2 else None
 
     cat_metricas = _catalogo_metricas()
     cat_dims = _catalogo_dimensoes()
@@ -858,6 +873,16 @@ def planejar_consulta_semantica(
     pediu_dim_cbo = _contem_termo(norm, TERMOS_DIMENSAO_OCUPACAO) and _extrair_termo_ocupacao(pergunta) is None
     pediu_municipio = _contem_termo(norm, ("cidade", "cidades", "municipio", "municipios"))
     capital_nomeada = _detectar_capital_nomeada(norm)
+    pediu_panorama = _contem_termo(norm, ("panorama", "resumo", "visao geral", "situacao", "cenario", "como esta", "mercado de trabalho"))
+
+    if operacao is None and ufs_comparadas:
+        operacao = {"tipo": "ranking", "direcao": "desc", "limite": None, "completo": True, "comparar": True}
+    elif operacao is None and anos_comparados:
+        operacao = {"tipo": "serie", "direcao": "asc", "limite": None, "completo": True, "comparar": True}
+    elif operacao is None and metricas_casadas and (filtradas or capital_nomeada):
+        operacao = {"tipo": "total", "direcao": "desc", "limite": None, "completo": False, "comparar": False}
+    if operacao is None:
+        return None
 
     comparativo_multi = False
     if metricas_casadas:
@@ -867,9 +892,16 @@ def planejar_consulta_semantica(
             else 99
         )
         metrica = metricas_casadas[0]
-    elif (operacao.get("comparar") or anos_comparados) and (citadas or pediu_dim_cbo or anos_comparados):
+    elif (
+        ufs_comparadas
+        or anos_comparados
+        or ((operacao.get("comparar") or operacao["tipo"] == "ranking") and (citadas or pediu_dim_cbo))
+        or (operacao["tipo"] == "total" and pediu_panorama)
+    ):
         metrica = cat_metricas["saldo"]
         comparativo_multi = True
+    elif operacao["tipo"] == "serie" and _contem_termo(norm, ("emprego", "empregos")):
+        metrica = cat_metricas["saldo"]
     else:
         return None
 
@@ -878,12 +910,16 @@ def planejar_consulta_semantica(
     dimensao_implicita = False
     municipio_agrupado_uf = False
 
-    if anos_comparados:
+    if ufs_comparadas:
+        operacao = {**operacao, "tipo": "ranking", "completo": True, "comparar": True, "comparativo_ufs": True}
+        dimensao_nome = "sigla_uf"
+        dimensao_label = cat_dims["sigla_uf"].label
+    elif anos_comparados:
         operacao = {**operacao, "tipo": "serie", "completo": True, "comparativo_anos": True}
         dimensao_nome = "ano"
         dimensao_label = cat_dims["ano"].label
     elif operacao["tipo"] == "serie":
-        usa_ano = any(c.nome == "ano" for c in citadas)
+        usa_ano = any(c.nome == "ano" for c in citadas) or (bool(operacao.get("tendencia_anual")) and not filtros_efetivos.get("ano"))
         dim_escolhida = cat_dims["ano" if usa_ano else "competencia"]
         dimensao_nome = dim_escolhida.nome
         dimensao_label = dim_escolhida.label
@@ -907,11 +943,12 @@ def planejar_consulta_semantica(
 
     if operacao["tipo"] != "total" and not dimensao_nome:
         return None
-    if operacao.get("completo") and not operacao.get("comparativo_anos") and dimensao_nome in ("competencia", "ano"):
+    if operacao.get("completo") and not operacao.get("comparativo_anos") and not operacao.get("comparativo_ufs") and dimensao_nome in ("competencia", "ano"):
         operacao = {**operacao, "tipo": "serie"}
 
     usar_is_capital = (
         capital_nomeada is not None
+        and not ufs_comparadas
         and dimensao_nome != "is_capital"
         and not _contem_termo(norm, ("interior",))
     )
@@ -940,6 +977,10 @@ def _gerar_sql_consulta_semantica(plano: dict[str, Any], filtros: dict[str, Any]
         limite = limite or (10 if dim == "codigo_cbo" else 5)
 
     uf = filtros.get("sigla_uf") if filtros.get("sigla_uf") in ("DF", "GO", "MT", "MS") else None
+    ufs_lista = [
+        u for u in (filtros.get("ufs") or [])
+        if u in ("DF", "GO", "MT", "MS")
+    ]
     ano = int(filtros["ano"]) if filtros.get("ano") and int(filtros["ano"]) in (2023, 2024, 2025, 2026) else None
     anos_lista = [
         int(a) for a in (filtros.get("anos") or [])
@@ -971,6 +1012,9 @@ def _gerar_sql_consulta_semantica(plano: dict[str, Any], filtros: dict[str, Any]
         ]
         if uf:
             conds.append(f"f.sigla_uf = '{uf}'")
+        elif ufs_lista:
+            lista_ufs = ", ".join(f"'{u}'" for u in ufs_lista)
+            conds.append(f"f.sigla_uf in ({lista_ufs})")
         if ano:
             conds.append(f"f.ano = {ano}")
         elif anos_lista:
@@ -990,6 +1034,9 @@ def _gerar_sql_consulta_semantica(plano: dict[str, Any], filtros: dict[str, Any]
         conds = []
         if uf:
             conds.append(f"{alias}.sigla_uf = '{uf}'")
+        elif ufs_lista:
+            lista_ufs = ", ".join(f"'{u}'" for u in ufs_lista)
+            conds.append(f"{alias}.sigla_uf in ({lista_ufs})")
         if ano:
             conds.append(f"year({alias}.competencia) = {ano}")
         elif anos_lista:
@@ -1281,20 +1328,30 @@ def _extrair_termo_ocupacao(pergunta: str) -> str | None:
 
     gatilhos_ocupacao = (
         "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes",
-        "cbo", "programador", "desenvolvedor", "engenheiro", "arquiteto", "medico", "medica",
-        "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico",
-        "psicologo", "nutricionista", "fisioterapeuta", "veterinario", "biomedico",
-        "motorista", "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro",
-        "pintor", "vendedor", "vendedora", "balconista", "operador de caixa",
-        "caixa de supermercado", "telemarketing", "call center", "professor", "professora",
-        "professores", "docente", "advogado", "contador", "administrador", "gerente",
-        "diretor", "faxineiro", "auxiliar de limpeza", "vigilante", "porteiro", "cozinheiro",
-        "garcom", "trabalhador rural", "trabalhadores rurais", "rurais", "tratorista",
-        "boia fria", "agronomo", "eletricista",
-        "mecanico", "soldador", "almoxarife", "estoquista", "repositor", "auxiliar administrativo",
-        "assistente administrativo", "auxiliar de escritorio", "recepcionista", "secretaria",
-        "acougueiro", "padeiro", "motoboy", "cabeleireiro", "cuidador", "jornalista",
-        "designer", "cientista de dados", "analista de dados", "analista de sistemas",
+        "cbo", "programador", "programadora", "desenvolvedor", "desenvolvedora",
+        "engenheiro", "engenheira", "arquiteto", "arquiteta", "medico", "medica",
+        "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica",
+        "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "veterinario", "veterinaria",
+        "biomedico", "biomedica", "motorista", "motorista de aplicativo", "motorista de uber",
+        "motorista de onibus", "caminhoneiro", "carreteiro", "pedreiro", "servente",
+        "carpinteiro", "encanador", "marceneiro", "pintor", "vendedor", "vendedora",
+        "balconista", "operador de caixa", "caixa de supermercado", "telemarketing",
+        "call center", "frentista", "professor", "professora", "professores", "docente",
+        "pedagogo", "pedagoga", "advogado", "advogada", "contador", "contadora",
+        "economista", "bancario", "bancaria", "administrador", "administradora",
+        "gerente", "gerente de loja", "gerente comercial", "diretor", "faxineiro", "faxineira",
+        "auxiliar de limpeza", "vigilante", "porteiro", "policial", "bombeiro",
+        "cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista",
+        "churrasqueiro", "pizzaiolo", "trabalhador rural", "trabalhadores rurais", "rurais",
+        "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "eletricista",
+        "mecanico", "soldador", "costureiro", "costureira", "almoxarife", "estoquista",
+        "repositor", "operador de producao", "operador de empilhadeira", "entregador",
+        "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio",
+        "recepcionista", "secretaria", "acougueiro", "padeiro", "motoboy",
+        "cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "cuidador",
+        "jornalista", "designer", "corretor", "corretor de imoveis", "personal trainer", "piloto",
+        "cientista de dados", "analista de dados", "analista de sistemas", "analista de rh",
+        "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
     )
     if not _contem_termo(norm, gatilhos_ocupacao):
         return None
@@ -1639,7 +1696,11 @@ class AssistenteTextToSQL:
             recorte_partes = [
                 f"{plano_semantico['capital_nomeada']} ({filtros['sigla_uf']})"
                 if plano_semantico.get("capital_nomeada")
-                else filtros.get("sigla_uf", "Centro-Oeste"),
+                else (
+                    " vs. ".join(filtros["ufs"])
+                    if filtros.get("ufs")
+                    else filtros.get("sigla_uf", "Centro-Oeste")
+                ),
                 f"Ano {filtros['ano']}"
                 if filtros.get("ano")
                 else (
@@ -1656,7 +1717,7 @@ class AssistenteTextToSQL:
             elif operacao["tipo"] == "serie":
                 prefixo = "Comparação de " if operacao.get("comparativo_anos") else "Evolução de "
                 titulo = f"{prefixo}{metrica.label}{por_dim} ({recorte_str}){sufixo_cargo}"
-            elif plano_semantico.get("comparativo_multi_metrica"):
+            elif plano_semantico.get("comparativo_multi_metrica") and (operacao.get("comparar") or operacao.get("comparativo_ufs")):
                 titulo = f"Comparação{por_dim} ({recorte_str}){sufixo_cargo}"
             else:
                 contagem = metrica.nome in ("admissoes", "desligamentos")

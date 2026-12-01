@@ -105,6 +105,11 @@
         "criação de emprego",
         "empregos criados",
         "empregos gerados",
+        "mais empregos",
+        "menos empregos",
+        "empregos formais",
+        "emprego formal",
+        "mercado de trabalho",
         "foram criados",
         "foram gerados",
         "vagas criadas",
@@ -216,7 +221,9 @@
         "ramo",
         "ramos",
         "segmento",
-        "segmentos"
+        "segmentos",
+        "área",
+        "áreas"
       ],
       "eixo": null
     },

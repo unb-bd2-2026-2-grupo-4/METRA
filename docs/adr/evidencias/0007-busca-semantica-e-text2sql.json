@@ -519,7 +519,7 @@
             "782410",
             "421305",
             "511215",
-            "421315"
+            "421310"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -648,10 +648,10 @@
             "641005"
           ],
           "retornados_top5": [
+            "641015",
             "641005",
             "715145",
             "711245",
-            "641015",
             "725310"
           ],
           "hit_at_1": true,
@@ -803,8 +803,8 @@
             "517330",
             "410220",
             "517305",
-            "517110",
-            "010110"
+            "214915",
+            "951315"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -1013,39 +1013,39 @@
   "experimento_4_latencias": {
     "repeticoes": 7,
     "indexacao_catalogo_cbo": {
-      "mediana_ms": 947.19,
-      "p95_ms": 959.449,
-      "media_ms": 943.331,
-      "min_ms": 920.279,
-      "max_ms": 959.449
+      "mediana_ms": 968.636,
+      "p95_ms": 1009.665,
+      "media_ms": 965.866,
+      "min_ms": 916.364,
+      "max_ms": 1009.665
     },
     "busca_lexica_por_consulta": {
-      "mediana_ms": 30.536,
-      "p95_ms": 34.668,
-      "media_ms": 30.278,
-      "min_ms": 26.074,
-      "max_ms": 38.641
+      "mediana_ms": 28.867,
+      "p95_ms": 32.354,
+      "media_ms": 28.614,
+      "min_ms": 25.368,
+      "max_ms": 38.802
     },
     "busca_vetorial_384d_numpy_por_consulta": {
-      "mediana_ms": 1.787,
-      "p95_ms": 2.153,
-      "media_ms": 1.745,
-      "min_ms": 1.252,
-      "max_ms": 2.721
+      "mediana_ms": 1.815,
+      "p95_ms": 2.204,
+      "media_ms": 1.808,
+      "min_ms": 1.346,
+      "max_ms": 2.575
     },
     "busca_vetorial_384d_duckdb_sql_por_consulta": {
-      "mediana_ms": 11.868,
-      "p95_ms": 13.468,
-      "media_ms": 11.725,
-      "min_ms": 9.312,
-      "max_ms": 14.119
+      "mediana_ms": 11.972,
+      "p95_ms": 13.271,
+      "media_ms": 11.905,
+      "min_ms": 9.82,
+      "max_ms": 16.31
     },
     "text_to_sql_end_to_end_por_pergunta": {
-      "mediana_ms": 18.055,
-      "p95_ms": 117.018,
-      "media_ms": 37.451,
-      "min_ms": 9.203,
-      "max_ms": 126.138
+      "mediana_ms": 18.102,
+      "p95_ms": 124.882,
+      "media_ms": 39.434,
+      "min_ms": 9.694,
+      "max_ms": 134.445
     }
   }
 }

@@ -244,4 +244,31 @@ test("cobertura semântica ampliada: sinônimos, capitais, municípios, anos com
   const salContrat = responder("qual o salário médio dos contratados em GO?", publicado);
   assert.equal(salContrat.intencao, "consulta_semantica");
   assert.equal(salContrat.dadosAnalise.metrica, "salario_medio_admissao");
+
+  // 7. Formulações livres de usuários: busca direta, tendência temporal, multi-UF, panorama e profissões ampliadas
+  const buscaDireta = responder("salário médio Brasília", publicado);
+  assert.equal(buscaDireta.intencao, "consulta_semantica");
+  assert.equal(buscaDireta.dadosAnalise.operacao.tipo, "total");
+  assert.equal(buscaDireta.filtros.sigla_uf, "DF");
+
+  const tendenciaSal = responder("o salário subiu ou caiu?", publicado);
+  assert.equal(tendenciaSal.intencao, "consulta_semantica");
+  assert.equal(tendenciaSal.dadosAnalise.operacao.tipo, "serie");
+  assert.equal(tendenciaSal.dadosAnalise.dimensao, "ano");
+
+  const compDfGo = responder("compare DF e GO", publicado);
+  assert.equal(compDfGo.intencao, "consulta_semantica");
+  assert.deepEqual(compDfGo.dadosAnalise.linhas.map((l) => l.chave).sort(), ["DF", "GO"]);
+
+  const panorama = responder("como está o emprego no DF?", publicado);
+  assert.equal(panorama.intencao, "consulta_semantica");
+  assert.equal(panorama.dadosAnalise.operacao.tipo, "total");
+
+  const piorSetor = responder("qual o pior setor?", publicado);
+  assert.equal(piorSetor.intencao, "consulta_semantica");
+  assert.equal(piorSetor.dadosAnalise.operacao.direcao, "asc");
+
+  const frentista = responder("quanto ganha um frentista?", publicado);
+  assert.equal(frentista.intencao, "cbo_restrito_lgpd");
+  assert.equal(frentista.sugestaoCnae.codigo_secao, "G");
 });

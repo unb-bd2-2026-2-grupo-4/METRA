@@ -86,7 +86,7 @@ semantic_models:
           - nome: codigo_secao
             label: "Seção CNAE"
             colecoes: [setores, perfis]
-            sinonimos: ["setor", "setores", "seção", "seções", "cnae", "atividade econômica", "atividades econômicas", "ramo", "ramos", "segmento", "segmentos"]
+            sinonimos: ["setor", "setores", "seção", "seções", "cnae", "atividade econômica", "atividades econômicas", "ramo", "ramos", "segmento", "segmentos", "área", "áreas"]
           - nome: sigla_uf
             label: "UF"
             colecoes: [geografia, setores, perfis]
@@ -163,7 +163,7 @@ metrics:
         unidade: "movimentações líquidas"
         formato: "inteiro"
         ressalva: "Fluxo líquido do período; não é estoque de vínculos."
-        sinonimos: ["saldo", "saldo líquido", "saldos", "saldo de empregos", "saldo de emprego", "geração de empregos", "geração de emprego", "gerou empregos", "gerou emprego", "gerou mais empregos", "criou empregos", "criou emprego", "criou mais empregos", "criação de empregos", "criação de emprego", "empregos criados", "empregos gerados", "foram criados", "foram gerados", "vagas criadas", "vagas geradas", "novos empregos", "novas vagas", "postos de trabalho", "postos criados", "cresce", "cresceu", "cresceram", "crescimento", "expansão", "mais cresce", "mais cresceu"]
+        sinonimos: ["saldo", "saldo líquido", "saldos", "saldo de empregos", "saldo de emprego", "geração de empregos", "geração de emprego", "gerou empregos", "gerou emprego", "gerou mais empregos", "criou empregos", "criou emprego", "criou mais empregos", "criação de empregos", "criação de emprego", "empregos criados", "empregos gerados", "mais empregos", "menos empregos", "empregos formais", "emprego formal", "mercado de trabalho", "foram criados", "foram gerados", "vagas criadas", "vagas geradas", "novos empregos", "novas vagas", "postos de trabalho", "postos criados", "cresce", "cresceu", "cresceram", "crescimento", "expansão", "mais cresce", "mais cresceu"]
 
   - name: qtd_salarios_admissao
     label: "Admissões com salário válido"

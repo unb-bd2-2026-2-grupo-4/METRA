@@ -389,6 +389,27 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
         self.assertEqual(resp_raca.intencao, "p5_perfil_remuneracao")
         self.assertEqual(resp_raca.filtros_aplicados.get("eixo"), "raca_cor")
 
+        # 6. Formulações coloquiais diversas: busca direta, tendência temporal, multi-UF e ocupações ampliadas
+        resp_direta = self.assistente.responder(self.conn, "salario medio brasilia")
+        self.assertTrue(resp_direta.suportada)
+        self.assertEqual(resp_direta.intencao, "consulta_semantica")
+        self.assertEqual(resp_direta.filtros_aplicados.get("sigla_uf"), "DF")
+
+        resp_tend = self.assistente.responder(self.conn, "o salario subiu ou caiu?")
+        self.assertTrue(resp_tend.suportada)
+        self.assertEqual(resp_tend.intencao, "consulta_semantica")
+        self.assertEqual(resp_tend.filtros_aplicados.get("operacao_semantica"), "serie")
+
+        resp_df_go = self.assistente.responder(self.conn, "compare DF e GO")
+        self.assertTrue(resp_df_go.suportada)
+        self.assertEqual(resp_df_go.intencao, "consulta_semantica")
+        self.assertEqual(sorted(linha[0] for linha in resp_df_go.linhas), ["DF", "GO"])
+
+        resp_as = self.assistente.responder(self.conn, "quanto ganha um analista de sistemas?")
+        self.assertTrue(resp_as.suportada)
+        self.assertEqual(resp_as.intencao, "cbo_ocupacao")
+        self.assertIn(resp_as.ocupacoes_resolvidas[0]["codigo_cbo"], {"212405", "317110"})
+
 
 if __name__ == "__main__":
     unittest.main()

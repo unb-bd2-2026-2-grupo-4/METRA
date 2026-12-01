@@ -126,34 +126,47 @@
 
   const GATILHOS_OCUPACAO = [
     "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes", "cbo",
-    "programador", "desenvolvedor", "engenheiro", "arquiteto", "medico", "medica",
-    "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico",
-    "psicologo", "nutricionista", "fisioterapeuta", "veterinario", "biomedico",
-    "motorista", "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro",
+    "programador", "programadora", "desenvolvedor", "desenvolvedora",
+    "engenheiro", "engenheira", "arquiteto", "arquiteta", "medico", "medica",
+    "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica",
+    "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "veterinario", "veterinaria", "biomedico", "biomedica",
+    "motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus",
+    "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro", "encanador", "marceneiro",
     "pintor", "vendedor", "vendedora", "balconista", "operador de caixa",
-    "caixa de supermercado", "telemarketing", "call center", "professor", "professora",
-    "professores", "docente", "advogado", "contador", "administrador", "gerente",
-    "diretor", "faxineiro", "auxiliar de limpeza", "vigilante", "porteiro", "cozinheiro",
-    "garcom", "trabalhador rural", "trabalhadores rurais", "rurais", "tratorista",
-    "boia fria", "agronomo", "eletricista", "mecanico", "soldador", "almoxarife",
-    "estoquista", "repositor", "auxiliar administrativo", "assistente administrativo",
-    "auxiliar de escritorio", "recepcionista", "secretaria", "acougueiro", "padeiro",
-    "motoboy", "cabeleireiro", "cuidador", "jornalista", "designer",
-    "cientista de dados", "analista de dados", "analista de sistemas",
+    "caixa de supermercado", "telemarketing", "call center", "frentista",
+    "professor", "professora", "professores", "docente", "pedagogo", "pedagoga",
+    "advogado", "advogada", "contador", "contadora", "economista", "bancario", "bancaria",
+    "administrador", "administradora", "gerente", "gerente de loja", "gerente comercial",
+    "diretor", "faxineiro", "faxineira", "auxiliar de limpeza", "vigilante", "porteiro",
+    "policial", "bombeiro", "cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista",
+    "churrasqueiro", "pizzaiolo", "trabalhador rural", "trabalhadores rurais", "rurais",
+    "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "eletricista",
+    "mecanico", "soldador", "costureiro", "costureira", "almoxarife", "estoquista", "repositor",
+    "operador de producao", "operador de empilhadeira", "entregador",
+    "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio",
+    "recepcionista", "secretaria", "acougueiro", "padeiro", "motoboy",
+    "cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "cuidador",
+    "jornalista", "designer", "corretor", "corretor de imoveis", "personal trainer", "piloto",
+    "cientista de dados", "analista de dados", "analista de sistemas", "analista de rh",
+    "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
   ];
 
   const SUGESTAO_CNAE_POR_CARGO = [
-    [["professor", "professora", "professores", "docente"], "P"],
-    [["medico", "medica", "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "psicologo", "nutricionista", "fisioterapeuta", "biomedico", "cuidador"], "Q"],
-    [["programador", "desenvolvedor", "cientista de dados", "analista de dados", "analista de sistemas", "designer", "jornalista"], "J"],
-    [["pedreiro", "servente", "carpinteiro", "pintor", "eletricista", "engenheiro", "arquiteto"], "F"],
-    [["vendedor", "vendedora", "balconista", "operador de caixa", "caixa de supermercado", "estoquista", "repositor", "acougueiro"], "G"],
-    [["motorista", "caminhoneiro", "carreteiro", "motoboy", "almoxarife"], "H"],
-    [["cozinheiro", "garcom", "padeiro"], "I"],
-    [["trabalhador rural", "trabalhadores rurais", "rurais", "tratorista", "boia fria", "agronomo", "veterinario"], "A"],
-    [["advogado", "contador"], "M"],
-    [["telemarketing", "call center", "vigilante", "porteiro", "faxineiro", "auxiliar de limpeza", "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio", "recepcionista", "secretaria"], "N"],
-    [["mecanico", "soldador"], "C"],
+    [["professor", "professora", "professores", "docente", "pedagogo", "pedagoga", "personal trainer"], "P"],
+    [["medico", "medica", "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica", "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "biomedico", "biomedica", "cuidador"], "Q"],
+    [["programador", "programadora", "desenvolvedor", "desenvolvedora", "cientista de dados", "analista de dados", "analista de sistemas", "administrador de redes", "tecnico de informatica", "suporte de ti", "designer", "jornalista"], "J"],
+    [["pedreiro", "servente", "carpinteiro", "encanador", "pintor", "eletricista", "engenheiro", "engenheira", "arquiteto", "arquiteta"], "F"],
+    [["vendedor", "vendedora", "balconista", "operador de caixa", "caixa de supermercado", "frentista", "gerente de loja", "gerente comercial", "estoquista", "repositor", "acougueiro"], "G"],
+    [["motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus", "caminhoneiro", "carreteiro", "motoboy", "entregador", "almoxarife", "operador de empilhadeira", "piloto"], "H"],
+    [["cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista", "churrasqueiro", "pizzaiolo", "padeiro"], "I"],
+    [["trabalhador rural", "trabalhadores rurais", "rurais", "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "veterinario", "veterinaria"], "A"],
+    [["bancario", "bancaria", "analista financeiro", "economista"], "K"],
+    [["corretor", "corretor de imoveis"], "L"],
+    [["advogado", "advogada", "contador", "contadora"], "M"],
+    [["telemarketing", "call center", "vigilante", "porteiro", "bombeiro", "faxineiro", "faxineira", "auxiliar de limpeza", "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio", "analista de rh", "recepcionista", "secretaria"], "N"],
+    [["policial"], "O"],
+    [["mecanico", "soldador", "marceneiro", "costureiro", "costureira", "operador de producao"], "C"],
+    [["cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista"], "S"],
   ];
 
   function normalizarTexto(texto) {
@@ -236,14 +249,18 @@
     const norm = normalizarTexto(pergunta);
     const filtros = {};
 
-    if (contemTermo(norm, ["distrito federal", "brasilia", "df"])) {
-      filtros.sigla_uf = "DF";
-    } else if (contemTermo(norm, ["goias", "goiania", "go"])) {
-      filtros.sigla_uf = "GO";
-    } else if (contemTermo(norm, ["mato grosso do sul", "campo grande", "ms"])) {
-      filtros.sigla_uf = "MS";
-    } else if (contemTermo(norm, ["mato grosso", "cuiaba", "mt"])) {
-      filtros.sigla_uf = "MT";
+    const ufsEncontradas = [];
+    if (contemTermo(norm, ["distrito federal", "brasilia", "df"])) ufsEncontradas.push("DF");
+    if (contemTermo(norm, ["goias", "goiania", "go"])) ufsEncontradas.push("GO");
+    const temMs = contemTermo(norm, ["mato grosso do sul", "campo grande", "ms"]);
+    if (temMs) ufsEncontradas.push("MS");
+    const normSemMs = norm.replace(/\bmato grosso do sul\b/g, " ");
+    if (contemTermo(normSemMs, ["mato grosso", "cuiaba", "mt"])) ufsEncontradas.push("MT");
+
+    if (ufsEncontradas.length === 1) {
+      filtros.sigla_uf = ufsEncontradas[0];
+    } else if (ufsEncontradas.length > 1) {
+      filtros.ufs = ufsEncontradas;
     }
 
     const anos = Array.from(norm.matchAll(/\b(202[3-6])\b/g), (m) => Number(m[1]));
@@ -533,6 +550,7 @@
   function filtrarLinhasBase(linhas, filtros) {
     return linhas.filter((r) => {
       if (filtros.sigla_uf && r.sigla_uf !== filtros.sigla_uf) return false;
+      if (Array.isArray(filtros.ufs) && filtros.ufs.length && !filtros.ufs.includes(r.sigla_uf)) return false;
       if (filtros.ano && anoDoRegistro(r) !== Number(filtros.ano)) return false;
       if (Array.isArray(filtros.anos) && filtros.anos.length && !filtros.anos.includes(anoDoRegistro(r))) return false;
       if (filtros.codigo_secao && r.codigo_secao !== filtros.codigo_secao) return false;
@@ -971,6 +989,10 @@
     const matchTop = norm.match(/\btop\s*(\d{1,2})\b/) ||
       norm.match(/\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+(?:maiores|menores|primeir[oa]s|ultim[oa]s|setores|secoes|estados|ufs|meses|anos|categorias)\b/);
     const limite = matchTop ? (NUMEROS_POR_EXTENSO[matchTop[1]] || Number(matchTop[1])) : null;
+    if (/\b(evolucao|evoluiu|evoluiram|evoluindo|ao longo|tendencia|historico|serie|subiu|caiu|aumentou|diminuiu|melhorou|piorou|variacao|variou|mudou)\b/.test(norm)) {
+      const tendenciaAnual = /\b(subiu|caiu|aumentou|diminuiu|melhorou|piorou|evoluiram)\b/.test(norm) && !/\b(mes|meses|mensal)\b/.test(norm);
+      return { tipo: "serie", tendenciaAnual };
+    }
     const menor = /\b(menor|menores|minimo|minima|minimos|minimas|mais baix[oa]s?|pior|piores|menos)\b/.test(norm);
     const maior = /\b(maior|maiores|maximo|maxima|maximos|maximas|mais alt[oa]s?|melhor|melhores|lider|lidera|lideram|recorde|pico|topo|top|mais|primeir[oa]s)\b/.test(norm);
     if (menor || maior || limite) return { tipo: "ranking", direcao: menor ? "asc" : "desc", limite };
@@ -978,8 +1000,7 @@
       const comparar = /\b(compare|comparar|comparacao|comparativo|versus|vs)\b/.test(norm);
       return { tipo: "ranking", direcao: "desc", limite: null, completo: true, comparar };
     }
-    if (/\b(evolucao|evoluiu|ao longo|tendencia|historico|serie)\b/.test(norm)) return { tipo: "serie" };
-    if (/\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir)\b/.test(norm)) {
+    if (/\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir|panorama|resumo|visao geral|situacao|cenario|como esta)\b/.test(norm)) {
       return { tipo: "total" };
     }
     return null;
@@ -991,10 +1012,7 @@
     const norm = normalizarTexto(pergunta);
     let operacao = detectarOperacao(norm);
     const anosComparados = Array.isArray(filtros.anos) && filtros.anos.length >= 2 ? filtros.anos : null;
-    if (!operacao && anosComparados) {
-      operacao = { tipo: "serie", completo: true, comparativoAnos: true };
-    }
-    if (!operacao) return null;
+    const ufsComparadas = Array.isArray(filtros.ufs) && filtros.ufs.length >= 2 ? filtros.ufs : null;
 
     const metricas = vocab.metricas.filter((m) => contemTermo(norm, m.termos));
     const nomes = metricas.map((m) => m.nome);
@@ -1005,26 +1023,48 @@
     const citadas = vocab.dimensoes.filter((d) => contemTermo(norm, d.termos) && !filtradas.has(d.nome));
     const pediuMunicipio = contemTermo(norm, TERMOS_MUNICIPIO);
     const capitalNomeada = detectarCapitalNomeada(norm);
+    const pediuPanorama = contemTermo(norm, ["panorama", "resumo", "visao geral", "situacao", "cenario", "como esta", "mercado de trabalho"]);
+
+    if (!operacao && ufsComparadas) {
+      operacao = { tipo: "ranking", direcao: "desc", limite: null, completo: true, comparar: true };
+    } else if (!operacao && anosComparados) {
+      operacao = { tipo: "serie", completo: true, comparativoAnos: true };
+    } else if (!operacao && metricas.length && (filtradas.size > 0 || capitalNomeada)) {
+      // Consultas estilo busca direta ("salário médio Brasília", "saldo 2024", "demissões Goiás")
+      operacao = { tipo: "total" };
+    }
+    if (!operacao) return null;
 
     let comparativoMultiMetrica = false;
     let metrica;
     if (metricas.length) {
       metricas.sort((a, b) => PRIORIDADE_METRICA.indexOf(a.nome) - PRIORIDADE_METRICA.indexOf(b.nome));
       metrica = metricas[0];
-    } else if ((operacao.comparar || anosComparados) && (citadas.length || anosComparados)) {
+    } else if (
+      ufsComparadas ||
+      anosComparados ||
+      ((operacao.comparar || operacao.tipo === "ranking") && citadas.length) ||
+      (operacao.tipo === "total" && pediuPanorama)
+    ) {
       metrica = vocab.metricas.find((m) => m.nome === "saldo") || vocab.metricas[0];
       comparativoMultiMetrica = true;
+    } else if (operacao.tipo === "serie" && contemTermo(norm, ["emprego", "empregos"])) {
+      metrica = vocab.metricas.find((m) => m.nome === "saldo") || vocab.metricas[0];
     } else {
       return null;
     }
 
     let dimensao = null;
     let municipioIndisponivel = false;
-    if (anosComparados) {
+    if (ufsComparadas) {
+      operacao = { ...operacao, tipo: "ranking", completo: true, comparar: true, comparativoUfs: true };
+      dimensao = vocab.dimensoes.find((d) => d.nome === "sigla_uf");
+    } else if (anosComparados) {
       operacao = { ...operacao, tipo: "serie", completo: true, comparativoAnos: true };
       dimensao = vocab.dimensoes.find((d) => d.nome === "ano");
     } else if (operacao.tipo === "serie") {
-      dimensao = vocab.dimensoes.find((d) => d.nome === (citadas.some((c) => c.nome === "ano") ? "ano" : "competencia"));
+      const usaAno = citadas.some((c) => c.nome === "ano") || (operacao.tendenciaAnual && !filtros.ano);
+      dimensao = vocab.dimensoes.find((d) => d.nome === (usaAno ? "ano" : "competencia"));
     } else if (operacao.tipo === "ranking") {
       if (pediuMunicipio && !capitalNomeada && !citadas.length) {
         dimensao = vocab.dimensoes.find((d) => d.nome === "sigla_uf");
@@ -1036,7 +1076,7 @@
     }
     if (operacao.tipo !== "total" && !dimensao) return null;
     // "Saldo por mês" ou "média salarial por ano" sem superlativo é uma série no tempo, não um ranking.
-    if (operacao.completo && !operacao.comparativoAnos && dimensao && ["competencia", "ano"].includes(dimensao.nome)) {
+    if (operacao.completo && !operacao.comparativoAnos && !operacao.comparativoUfs && dimensao && ["competencia", "ano"].includes(dimensao.nome)) {
       operacao = { ...operacao, tipo: "serie" };
     }
 
@@ -1050,10 +1090,11 @@
 
     const filtrosPlano = Object.fromEntries([...filtradas].map((d) => [d, filtros[d]]));
     if (anosComparados) filtrosPlano.anos = anosComparados;
+    if (ufsComparadas) filtrosPlano.ufs = ufsComparadas;
 
     let avisoCapitalSetorial = null;
     let capitalAplicada = null;
-    if (capitalNomeada && dimensao?.nome !== "is_capital" && !contemTermo(norm, ["interior"])) {
+    if (capitalNomeada && !ufsComparadas && dimensao?.nome !== "is_capital" && !contemTermo(norm, ["interior"])) {
       const dimCap = vocab.dimensoes.find((d) => d.nome === "is_capital");
       if (dimCap && dimCap.colecoes.includes(colecao)) {
         filtrosPlano.is_capital = true;
@@ -1067,7 +1108,7 @@
       metrica,
       operacao,
       dimensao,
-      dimensaoImplicita: operacao.tipo === "ranking" && !citadas.length && !municipioIndisponivel,
+      dimensaoImplicita: operacao.tipo === "ranking" && !citadas.length && !municipioIndisponivel && !ufsComparadas,
       municipioIndisponivel,
       comparativoMultiMetrica,
       capitalAplicada,
@@ -1137,7 +1178,9 @@
     const r = executarConsulta(dados, plano);
     const localRecorte = plano.capitalAplicada
       ? `${plano.capitalAplicada} (${filtros.sigla_uf})`
-      : (filtros.sigla_uf || "Centro-Oeste");
+      : (Array.isArray(filtros.ufs) && filtros.ufs.length
+        ? filtros.ufs.join(" vs. ")
+        : (filtros.sigla_uf || "Centro-Oeste"));
     const periodoRecorte = filtros.ano
       ? `ano ${filtros.ano}`
       : (Array.isArray(filtros.anos) && filtros.anos.length ? `anos ${filtros.anos.join(" e ")}` : "2023–2026");
@@ -1159,8 +1202,16 @@
       titulo = `${metrica.label}${porDimensao} (${recorte})`;
       resumo = `Nenhum grupo publicado com ${nomeMetrica} no recorte ${recorte} (grupos com menos de 5 movimentações ou 5 salários são omitidos).`;
     } else if (operacao.tipo === "total") {
-      titulo = `${metrica.label} (${recorte})`;
-      resumo = `${metrica.label} no recorte ${recorte}: ${valor(r.linhas[0])}${comN(r.linhas[0])}.`;
+      if (plano.comparativoMultiMetrica) {
+        const l = r.linhas[0];
+        titulo = `Panorama do mercado de trabalho (${recorte})`;
+        resumo = `No recorte ${recorte}, foram publicadas ${inteiroSimples(l.admissoes)} admissões, ` +
+          `${inteiroSimples(l.desligamentos)} desligamentos, saldo líquido de ${inteiroSimples(l.saldo, true)} ` +
+          `e salário médio de admissão de ${moedaSimples(l.salario_medio_admissao)} (n = ${inteiroSimples(l.qtd_salarios_admissao)} salários).`;
+      } else {
+        titulo = `${metrica.label} (${recorte})`;
+        resumo = `${metrica.label} no recorte ${recorte}: ${valor(r.linhas[0])}${comN(r.linhas[0])}.`;
+      }
     } else if (operacao.comparativoAnos && r.linhas.length >= 2) {
       const ini = r.linhas[0];
       const fim = r.linhas[r.linhas.length - 1];
@@ -1179,9 +1230,11 @@
         `máximo em ${pico.rotulo} (${valor(pico)}) e mínimo em ${vale.rotulo} (${valor(vale)}).`;
     } else if (plano.comparativoMultiMetrica) {
       const [primeiro, ...demais] = r.linhas;
-      titulo = `Comparação${porDimensao} (${recorte})`;
-      resumo = `Comparação${porDimensao} no recorte ${recorte}: líder em saldo líquido é ${primeiro.rotulo} (${inteiroSimples(primeiro.saldo, true)}, salário médio ${moedaSimples(primeiro.salario_medio_admissao)})` +
-        (demais.length ? `; em seguida: ${demais.map((l) => `${l.rotulo} (${inteiroSimples(l.saldo, true)}, ${moedaSimples(l.salario_medio_admissao)})`).join("; ")}.` : ".");
+      const direcaoAsc = operacao.direcao === "asc";
+      titulo = `${operacao.comparar || operacao.comparativoUfs ? "Comparação" : (direcaoAsc ? "Menor desempenho" : "Ranking")}${porDimensao} (${recorte})`;
+      const papel = direcaoAsc ? "menor saldo líquido" : "maior saldo líquido";
+      resumo = `${operacao.comparar || operacao.comparativoUfs ? "Comparação" : "Classificação"}${porDimensao} no recorte ${recorte}: ${papel} em ${primeiro.rotulo} (${inteiroSimples(primeiro.saldo, true)}, salário médio ${moedaSimples(primeiro.salario_medio_admissao)})` +
+        (demais.length ? `; em seguida: ${demais.slice(0, 3).map((l) => `${l.rotulo} (${inteiroSimples(l.saldo, true)}, ${moedaSimples(l.salario_medio_admissao)})`).join("; ")}.` : ".");
     } else {
       // Contagens pedem "mais/menos"; médias, índices e saldo, "maior/menor".
       const contagem = ["admissoes", "desligamentos"].includes(metrica.nome);

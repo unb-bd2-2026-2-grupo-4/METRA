@@ -114,8 +114,10 @@ CONCEITOS_OCUPACIONAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("ti_software_programacao", (
         "programador", "programadora", "codificador", "codigo",
         "desenvolvedor", "desenvolvedora", "desenvolvimento de sistemas",
-        "software", "engenheiro de software", "engenheiro de aplicativos",
-        "arquiteto de sistemas", "analista de desenvolvimento",
+        "analista de sistemas", "analista sistemas", "desenvolvedor de sistemas",
+        "analista de ti", "analista ti",
+        "software", "engenheiro de software", "engenheiro software",
+        "engenheiro de aplicativos", "arquiteto de sistemas", "analista de desenvolvimento",
         "aplicativos web", "aplicativos moveis", "desenvolvimento de aplicativos",
         "dev", "fullstack", "backend", "frontend", "web", "internet",
         "algoritmos", "sistemas de informacao", "programador de sistemas",
@@ -124,14 +126,16 @@ CONCEITOS_OCUPACIONAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("ti_dados_analytics_ia", (
         "banco de dados", "dba", "administrador de banco de dados", "modelagem de dados",
-        "analista de dados", "cientista de dados", "engenheiro de dados", "engenharia de dados",
+        "analista de dados", "analista dados", "cientista de dados", "cientista dados",
+        "engenheiro de dados", "engenheiro dados", "engenharia de dados",
         "business intelligence", "bi", "sql", "analytics", "machine learning",
         "inteligencia artificial", "big data",
     )),
     ("ti_suporte_helpdesk", (
-        "suporte computacional", "suporte tecnico", "apoio ao usuario", "tecnico de informatica",
-        "helpdesk", "manutencao de computadores", "microinformatica", "operador de computador",
-        "microcomputador", "tecnico de ti", "suporte",
+        "suporte computacional", "suporte tecnico", "apoio ao usuario",
+        "tecnico de informatica", "tecnico informatica", "helpdesk",
+        "manutencao de computadores", "microinformatica", "operador de computador",
+        "microcomputador", "tecnico de ti", "suporte de ti", "suporte ti", "suporte",
     )),
     ("ti_redes_infra", (
         "redes", "comunicacao de dados", "telecomunicacoes", "infraestrutura",
@@ -282,7 +286,7 @@ CONCEITOS_OCUPACIONAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("comercio_vendas_atendimento", (
         "vendedor", "vendedora", "comercio varejista", "varejo", "lojista",
         "atendente de lojas", "atendimento de loja", "balconista",
-        "consultor de vendas", "representante comercial",
+        "consultor de vendas", "representante comercial", "gerente de loja",
     )),
     ("comercio_caixa_frente", (
         "operador de caixa", "caixa de supermercado", "caixa de loja", "frente de caixa",
@@ -361,7 +365,7 @@ CONCEITOS_OCUPACIONAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
     )),
     ("servicos_seguranca_vigilancia", (
         "vigilante", "seguranca patrimonial", "patrimonial", "guarda de guarita",
-        "escolta", "bombeiro civil", "brigadista", "monitoramento patrimonial",
+        "escolta", "monitoramento patrimonial",
     )),
     ("servicos_portaria_acesso", (
         "porteiro", "vigia", "controlador de acesso", "guarita", "portaria",
@@ -399,13 +403,22 @@ CONCEITOS_OCUPACIONAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
         "fabrica", "montador", "inspetor de qualidade", "controle de qualidade",
     )),
     ("setor_publico_defesa_forcas", (
-        "militar", "exercito", "marinha", "aeronautica", "policial", "soldado", "cabo",
-        "sargento", "oficial general", "bombeiro militar", "servidor publico", "agente administrativo",
+        "militar", "exercito", "marinha", "aeronautica", "soldado", "cabo",
+        "sargento", "oficial general", "servidor publico", "agente administrativo",
+    )),
+    ("seguranca_publica_policia_bombeiro", (
+        "policial", "policia", "policiamento", "policial rodoviario", "policial militar",
+        "delegado", "investigador", "escrivao", "bombeiro", "bombeiro civil",
+        "bombeiro militar", "brigadista", "combate a incendio",
     )),
     ("comunicacao_arte_design", (
-        "jornalista", "reporter", "publicitario", "marketing", "designer",
-        "programacao visual", "programador visual", "grafico",
+        "jornalista", "reporter", "publicitario", "marketing", "gerente de marketing",
+        "designer", "design", "programacao visual", "programador visual", "grafico",
         "fotografo", "cinegrafista", "editor de video", "locutor", "tradutor", "musico",
+    )),
+    ("imobiliario_corretagem", (
+        "corretor de imoveis", "corretor imoveis", "corretor imobiliario",
+        "imobiliaria", "imoveis", "corretagem",
     )),
 )
 
@@ -434,17 +447,21 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "111415": "Dirigente serviço público estadual distrital administração pública",
     "121010": "Diretor geral empresa organizações executivo direção",
     "141410": "Comerciante varejista comércio lojista",
+    "141415": "Gerente loja supermercado varejo comércio",
     "142105": "Gerente administrativo gestão escritório",
     "142305": "Gerente comercial vendas negócios",
+    "142315": "Gerente marketing publicidade comunicação digital",
     "212205": "Engenheiro aplicativos computação software sistemas web",
     "212215": "Engenheiro software computacional desenvolvimento sistemas",
-    "212305": "Administrador banco dados dba analytics sql bi",
+    "212305": "Administrador banco dados dba analytics cientista dados sql bi",
+    "212310": "Administrador redes infraestrutura servidores cloud",
     "212315": "Administrador sistemas operacionais infraestrutura",
-    "212320": "Administrador segurança informação redes",
-    "212405": "Desenvolvedor software sistemas aplicativos web",
+    "212320": "Administrador segurança informação cibersegurança infosec",
+    "212405": "Desenvolvedor analista sistemas software aplicativos web",
     "212410": "Analista redes comunicação dados telecomunicações",
     "212415": "Analista sistemas automação industrial",
-    "212420": "Analista suporte computacional usuário informática",
+    "212420": "Analista suporte computacional usuário informática ti",
+    "214105": "Arquiteto edificações arquitetura projetos urbanismo",
     "214205": "Engenheiro civil obras edificações",
     "222105": "Engenheiro agrônomo agronomia",
     "223104": "Médico cardiologista clínica coração",
@@ -452,7 +469,7 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "223149": "Médico pediatra pediatria",
     "225125": "Médico clínico medicina",
     "223208": "Cirurgião dentista odontologia",
-    "223305": "Veterinário clínica veterinária saúde animal zootecnia",
+    "223305": "Veterinário clínica veterinária saúde animal",
     "223405": "Farmacêutico bioquímico",
     "223505": "Enfermeiro enfermeira enfermagem assistência hospitalar",
     "223605": "Fisioterapeuta reabilitação",
@@ -465,10 +482,12 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "331205": "Professor nível médio ensino fundamental",
     "241005": "Advogado jurídico",
     "251510": "Psicólogo clínico psicologia atendimento psicológico",
-    "252105": "Administrador empresas",
+    "252105": "Administrador empresas administração gestão",
     "252210": "Contador contabilidade auditoria",
-    "252405": "Recursos humanos gestão pessoal recrutamento seleção remuneração",
-    "317105": "Programador internet web software sistemas",
+    "252405": "Recursos humanos rh gestão pessoal recrutamento seleção remuneração",
+    "252540": "Analista produtos bancários bancário banco instituições financeiras",
+    "252545": "Analista planejamento financeiro finanças controladoria tesouraria",
+    "317105": "Programador internet web software frontend",
     "317110": "Programador sistemas informação desenvolvedor software aplicativos web",
     "317120": "Programador multimídia animação áudio vídeo",
     "317205": "Operador computador microinformática",
@@ -476,7 +495,8 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "322205": "Técnico enfermagem",
     "322230": "Auxiliar enfermagem",
     "351305": "Técnico administração",
-    "351505": "Técnico secretariado",
+    "351505": "Técnico secretariado secretária",
+    "354605": "Corretor imóveis imobiliária corretagem",
     "411005": "Auxiliar escritório administrativo",
     "411010": "Assistente administrativo escritório",
     "413110": "Auxiliar contabilidade",
@@ -492,29 +512,33 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "513505": "Auxiliar serviços alimentação cozinha",
     "514205": "Coletor lixo domiciliar",
     "514225": "Trabalhador limpeza conservação áreas públicas",
-    "514320": "Faxineiro servente limpeza",
+    "514320": "Faxineiro faxineira servente limpeza",
     "515105": "Agente comunitário saúde",
     "516110": "Cabeleireiro estética",
     "516210": "Cuidador idosos",
+    "517110": "Bombeiro civil brigadista combate incêndio",
+    "517210": "Policial rodoviário polícia segurança pública policiamento",
     "517330": "Vigilante segurança",
     "517410": "Porteiro edifícios condomínio",
     "517420": "Vigia portaria",
     "521110": "Vendedor comércio varejista",
     "521125": "Repositor mercadorias",
+    "521135": "Frentista atendente posto gasolina combustível",
     "521140": "Atendente lojas mercados",
     "612005": "Produtor agrícola polivalente",
-    "621005": "Trabalhador agropecuário geral",
+    "621005": "Trabalhador agropecuário trabalhador rural lavoura fazenda",
     "622020": "Trabalhador volante agricultura",
     "622110": "Trabalhador cultura cana-de-açúcar",
     "622115": "Trabalhador cultura milho sorgo",
     "623110": "Trabalhador pecuária bovinos corte gado boiadeiro vaqueiro",
-    "641015": "Trabalhador operação máquinas agrícolas",
+    "641015": "Trabalhador operação máquinas agrícolas tratorista trator",
     "715210": "Pedreiro alvenaria",
     "715505": "Carpinteiro madeira",
     "716610": "Pintor obras",
     "717020": "Servente obras construção",
     "724315": "Soldador metalurgia",
     "731150": "Eletrotécnico manutenção elétrica",
+    "763010": "Costureira costureiro confecção costura roupas",
     "782305": "Motorista carro passeio motorista de aplicativo uber transporte particular taxi",
     "782310": "Motorista furgão veículo similar",
     "782405": "Motorista ônibus rodoviário",
@@ -522,7 +546,7 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "782510": "Motorista caminhão rotas regionais internacionais",
     "782820": "Condutor motocicleta moto motofretista motoboy entregas",
     "784105": "Embalador mão",
-    "784205": "Alimentador linha produção",
+    "784205": "Alimentador linha produção operador produção fábrica",
     "841408": "Magarefe frigorífico",
     "848305": "Padeiro panificação",
     "848510": "Açougueiro carnes",
@@ -778,9 +802,13 @@ def gerar_embedding_cbo(texto: str, codigo_cbo: str | None = None) -> np.ndarray
 
     # 1. Subespaço semântico ocupacional (dims 0..DIMENSOES_CONCEITOS-2)
     vetor_conc = np.zeros(DIMENSAO_VETOR, dtype=np.float32)
+    eh_veterinaria = bool(set_radicais_titulo & {"veterin"})
     for idx_c, (toks_c, rads_c, frases_c) in enumerate(_CONCEITOS_PREPARADOS):
         if idx_c >= DIMENSOES_CONCEITOS - 1:
             break
+        nome_conceito = CONCEITOS_OCUPACIONAIS[idx_c][0]
+        if eh_veterinaria and nome_conceito == "saude_medicina_clinica":
+            continue
         peso = 0.0
         for frase, _ in frases_c:
             if _contem_frase_borda(norm_titulo, frase):
@@ -811,11 +839,18 @@ def gerar_embedding_cbo(texto: str, codigo_cbo: str | None = None) -> np.ndarray
     vetor_sin = np.zeros(DIMENSAO_VETOR, dtype=np.float32)
 
     tem_especifico = any(t not in TOKENS_GENERICOS_CBO for t in tokens_titulo)
+    eh_especialidade_medica = (
+        len(tokens_titulo) >= 2
+        and tokens_titulo[0] in ("medico", "medica")
+        and any(t in ("veterinario", "veterinaria", "pediatra", "cardiologista") for t in tokens_titulo[1:])
+    )
     primeiro_especifico_visto = False
 
     for i, tok in enumerate(tokens_titulo):
         eh_generico = tem_especifico and (tok in TOKENS_GENERICOS_CBO)
-        if eh_generico:
+        if eh_especialidade_medica and i == 0:
+            fator_tok = 1.1
+        elif eh_generico:
             fator_tok = 0.35
         elif not primeiro_especifico_visto:
             fator_tok = 4.6
@@ -833,7 +868,7 @@ def gerar_embedding_cbo(texto: str, codigo_cbo: str | None = None) -> np.ndarray
                 if len(palavra_borda) >= n:
                     for pos in range(len(palavra_borda) - n + 1):
                         gram = palavra_borda[pos : pos + n]
-                        _acumular_hash(vetor_tit, f"c{n}:{gram}", 0.12)
+                        _acumular_hash(vetor_tit, f"c{n}:{gram}", 0.07)
 
     for i in range(len(tokens_titulo) - 1):
         peso_bi = 0.5 if (
