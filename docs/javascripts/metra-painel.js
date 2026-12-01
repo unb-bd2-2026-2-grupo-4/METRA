@@ -15,6 +15,8 @@
     ["P3 · Capitais vs. Interior", "Qual é a diferença no saldo líquido e no salário médio entre as capitais e o interior?"],
     ["P4 · Rotatividade e Salário", "Os setores com maior rotatividade praticam salários médios mais baixos?"],
     ["P5 · Diferença por sexo", "Qual a diferença salarial entre homens e mulheres?"],
+    ["Semântica · Maior salário", "Qual o maior salário?"],
+    ["Semântica · Comparar UFs", "Compare os estados do Centro-Oeste"],
     ["Bloqueio LGPD", "Listar CPF e salário de cada trabalhador"],
   ];
 
@@ -563,7 +565,9 @@
         criarKpi("Diferença (Homem − Mulher)", fmtMoeda(s.diferenca_reais), `Variação relativa: ${fmtPct(s.variacao_pct, true)}`)
       ));
     } else {
-      const validas = [...p5.linhas].filter((l) => l.salario_medio_admissao !== null).sort((a, b) => b.salario_medio_admissao - a.salario_medio_admissao);
+      const todasValidas = [...p5.linhas].filter((l) => l.salario_medio_admissao !== null).sort((a, b) => b.salario_medio_admissao - a.salario_medio_admissao);
+      const declaradas = todasValidas.filter((l) => !/(n[aã]o informad|n[aã]o identificad)/i.test(l.categoria));
+      const validas = declaradas.length >= 2 ? declaradas : todasValidas;
       const maiorVol = [...p5.linhas].sort((a, b) => b.admissoes - a.admissoes)[0];
       frag.append(el("div", { className: "metra-kpi-grid-3" },
         criarKpi("Maior média publicada", validas[0] ? fmtMoeda(validas[0].salario_medio_admissao) : "não divulgado", validas[0]?.categoria || ""),
@@ -613,8 +617,8 @@
       const resp = await fetch(new URL(raiz.dataset.fonte, document.baseURI));
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       dados = await resp.json();
-      if (dados.versao_schema !== 1 || !Array.isArray(dados.setores) || !Array.isArray(dados.geografia) || !Array.isArray(dados.perfis)) {
-        throw new Error("Contrato JSON v1 incompatível");
+      if (![1, 2].includes(dados.versao_schema) || !Array.isArray(dados.setores) || !Array.isArray(dados.geografia) || !Array.isArray(dados.perfis)) {
+        throw new Error("Contrato JSON incompatível (esperado v1 ou v2)");
       }
     } catch (erro) {
       raiz.replaceChildren(el("div", { className: "metra-callout metra-callout-warn", textContent: `Não foi possível carregar o snapshot público (${erro.message}).` }));
@@ -713,6 +717,32 @@
             el("h4", { className: "metra-card-title", textContent: "Média sazonal" }),
             criarTabelaMediaSazonal(resp.dadosAnalise.resumoMensal)
           );
+        }
+      } else if (resp.intencao === "consulta_semantica") {
+        // Colunas declaradas pela resposta, formatadas pelo formato da métrica no catálogo semântico.
+        const formatos = { moeda: fmtMoeda, percentual: (v) => fmtPct(v), inteiro: (v) => fmtInt(v) };
+        const metricaPrincipal = resp.dadosAnalise.metrica;
+        const fmtGrafico = metricaPrincipal === "saldo"
+          ? (v) => fmtInt(v, true)
+          : (dados.metricas?.[metricaPrincipal]?.formato === "moeda" ? fmtMoedaCurta : (dados.metricas?.[metricaPrincipal]?.formato === "percentual" ? (v) => fmtPct(v) : (v) => fmtInt(v)));
+        if (resp.dadosAnalise.dimensao && resp.dadosAnalise.linhas.length >= 2 && resp.dadosAnalise.linhas.length <= 15) {
+          boxResultadoAgente.append(el("div", { className: "metra-card" },
+            el("h4", { className: "metra-card-title", textContent: dados.metricas?.[metricaPrincipal]?.label || metricaPrincipal }),
+            graficoBarrasHorizontaisSvg(resp.dadosAnalise.linhas, metricaPrincipal, "rotulo", fmtGrafico)
+          ));
+        }
+        boxResultadoAgente.append(criarTabela(
+          resp.dadosAnalise.colunas.map((c) => ({
+            ...c,
+            fmt: c.key === "saldo" ? (v) => fmtInt(v, true) : formatos[c.formato],
+          })),
+          resp.dadosAnalise.linhas
+        ));
+        if (resp.dadosAnalise.totalGrupos > resp.dadosAnalise.linhas.length) {
+          boxResultadoAgente.append(el("p", {
+            className: "metra-source-note",
+            textContent: `Exibindo ${resp.dadosAnalise.linhas.length} de ${resp.dadosAnalise.totalGrupos} grupos publicados.`,
+          }));
         }
       }
 
@@ -837,11 +867,13 @@
     selAno.addEventListener("change", () => { estado.ano = selAno.value; atualizarDashboard(); });
     selSecao.addEventListener("change", () => { estado.secao = selSecao.value; atualizarDashboard(); });
 
+    const kpisGlobais = Agente.calcularKpisRecorte(dados, {});
+    const totalMovPublicadas = (kpisGlobais.admissoes || 0) + (kpisGlobais.desligamentos || 0);
     raiz.replaceChildren(
       el("div", { className: "metra-masthead" },
         el("div", { className: "metra-eyebrow", textContent: "METRA · MONITORAMENTO DO EMPREGO FORMAL · CENTRO-OESTE" }),
         el("h2", { textContent: "Painel Analítico Público e Agente de Consultas" }),
-        el("p", { className: "metra-subtitle", textContent: `Novo CAGED (${faixaComp}) · Snapshot público da amostra reproduzível (49.178 movimentações) com supressão LGPD (k >= 5), processado localmente no navegador.` })
+        el("p", { className: "metra-subtitle", textContent: `Novo CAGED (${faixaComp}) · Snapshot público (${fmtInt(totalMovPublicadas)} movimentações publicadas) com supressão LGPD (k >= 5), processado localmente no navegador.` })
       ),
       el("section", { className: "metra-agent-box", "aria-label": "Agente de consulta em linguagem natural" },
         el("p", { className: "metra-section-label", textContent: "Agente de consulta sobre o catálogo público (ADR-0007 / ADR-0008)" }),

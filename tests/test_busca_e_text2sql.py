@@ -119,6 +119,27 @@ class BuscaSemanticaCBOTest(unittest.TestCase):
         self.assertTrue(all(r.is_cadastro_oficial for r in res_oficiais))
         self.assertNotIn("999999", [r.codigo_cbo for r in res_oficiais])
 
+    def test_qualidade_scores_v2_ocupacoes_cotidianas_e_consulta_sem_sentido(self) -> None:
+        prog = self.indice.buscar_semantico("programador", top_k=3)
+        self.assertEqual(prog[0].codigo_cbo, "317110")
+        self.assertGreaterEqual(prog[0].score, 0.93)
+
+        dev = self.indice.buscar_semantico("desenvolvedor", top_k=3)
+        self.assertIn(dev[0].codigo_cbo, {"212405", "317110"})
+        self.assertGreaterEqual(dev[0].score, 0.82)
+
+        uber = self.indice.buscar_semantico("motorista de uber", top_k=3)
+        self.assertEqual(uber[0].codigo_cbo, "782305")
+        self.assertGreaterEqual(uber[0].score, 0.90)
+
+        garcom = self.indice.buscar_semantico("garcom", top_k=5)
+        self.assertEqual(garcom[0].codigo_cbo, "513405")
+        self.assertGreaterEqual(garcom[0].score, 0.95)
+        self.assertNotIn("848510", [r.codigo_cbo for r in garcom])  # Açougueiro fora do Top-5 de garçom
+
+        ruido = self.indice.buscar_semantico("xyzqwerty123", top_k=3)
+        self.assertTrue(not ruido or ruido[0].score < 0.35)
+
 
 class BancoAnaliticoSegurancaTest(unittest.TestCase):
     def test_metra_duckdb_relativo_alinhado_com_dbt_profiles(self) -> None:
@@ -306,6 +327,164 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
             self.assertFalse(resp.suportada)
             self.assertEqual(resp.intencao, "nao_suportada")
             self.assertEqual(resp.linhas, [])
+
+    def test_consultas_semanticas_livres_e_ranking_oficial_cbo(self) -> None:
+        # 1. "Qual o maior salário?" e "Qual setor paga o maior salário?" -> ranking semântico por CNAE
+        resp_maior = self.assistente.responder(self.conn, "Qual o maior salário?")
+        self.assertTrue(resp_maior.suportada)
+        self.assertEqual(resp_maior.intencao, "consulta_semantica")
+        self.assertEqual(resp_maior.filtros_aplicados.get("metrica_semantica"), "salario_medio_admissao")
+        self.assertEqual(resp_maior.filtros_aplicados.get("dimensao_semantica"), "codigo_secao")
+        self.assertTrue(resp_maior.linhas)
+
+        resp_setor = self.assistente.responder(self.conn, "Qual setor paga o maior salário?")
+        self.assertEqual(resp_setor.intencao, "consulta_semantica")
+        self.assertEqual(resp_setor.linhas, resp_maior.linhas)
+
+        # 2. "Qual profissão paga mais?" -> ranking oficial de ocupações CBO (n >= 5), nunca busca "paga"
+        resp_prof = self.assistente.responder(self.conn, "Qual profissão paga mais?")
+        self.assertTrue(resp_prof.suportada)
+        self.assertEqual(resp_prof.intencao, "consulta_semantica")
+        self.assertEqual(resp_prof.filtros_aplicados.get("dimensao_semantica"), "codigo_cbo")
+        self.assertEqual(resp_prof.ocupacoes_resolvidas, [])
+        self.assertTrue(resp_prof.linhas)
+        # Todas as ocupações do ranking têm >= 5 salários válidos
+        idx_qtd = resp_prof.colunas.index("qtd_salarios_admissao")
+        self.assertTrue(all(linha[idx_qtd] >= 5 for linha in resp_prof.linhas))
+
+        # 3. "Qual o maior salário de programador?" -> extrai "programador" limpo (sem "maior")
+        resp_prog = self.assistente.responder(self.conn, "Qual o maior salário de programador?")
+        self.assertTrue(resp_prog.suportada)
+        self.assertEqual(resp_prog.intencao, "cbo_ocupacao")
+        self.assertEqual(resp_prog.filtros_aplicados.get("termo_ocupacao"), "programador")
+        self.assertEqual(resp_prog.ocupacoes_resolvidas[0]["codigo_cbo"], "317110")
+
+        # 4. Ranking por UF, série temporal, comparação de anos e total direto
+        resp_uf = self.assistente.responder(self.conn, "Qual estado gerou mais empregos?")
+        self.assertEqual(resp_uf.intencao, "consulta_semantica")
+        self.assertEqual(resp_uf.filtros_aplicados.get("dimensao_semantica"), "sigla_uf")
+        self.assertEqual(len(resp_uf.linhas), 4)
+
+        resp_serie = self.assistente.responder(self.conn, "Evolução do saldo no DF")
+        self.assertEqual(resp_serie.intencao, "consulta_semantica")
+        self.assertEqual(resp_serie.filtros_aplicados.get("operacao_semantica"), "serie")
+        self.assertGreater(len(resp_serie.linhas), 1)
+
+        resp_anos = self.assistente.responder(self.conn, "Saldo de empregos em 2023 vs 2024")
+        self.assertEqual(resp_anos.intencao, "consulta_semantica")
+        self.assertEqual([linha[0] for linha in resp_anos.linhas], ["2023", "2024"])
+
+        resp_total = self.assistente.responder(self.conn, "Qual a média salarial no DF?")
+        self.assertEqual(resp_total.intencao, "consulta_semantica")
+        self.assertEqual(resp_total.filtros_aplicados.get("operacao_semantica"), "total")
+        self.assertEqual(len(resp_total.linhas), 1)
+
+        # 5. Escolaridade ("ensino superior") não confunde com seção P; plurais de raça vão para P5
+        resp_esc = self.assistente.responder(self.conn, "Qual o salário médio de quem tem ensino superior?")
+        self.assertEqual(resp_esc.intencao, "p5_perfil_remuneracao")
+        self.assertEqual(resp_esc.filtros_aplicados.get("eixo"), "escolaridade")
+        self.assertNotIn("codigo_secao", resp_esc.filtros_aplicados)
+
+        resp_raca = self.assistente.responder(self.conn, "Qual a diferença salarial entre brancos e pretos?")
+        self.assertEqual(resp_raca.intencao, "p5_perfil_remuneracao")
+        self.assertEqual(resp_raca.filtros_aplicados.get("eixo"), "raca_cor")
+
+        # 6. Formulações coloquiais diversas: busca direta, tendência temporal, multi-UF e ocupações ampliadas
+        resp_direta = self.assistente.responder(self.conn, "salario medio brasilia")
+        self.assertTrue(resp_direta.suportada)
+        self.assertEqual(resp_direta.intencao, "consulta_semantica")
+        self.assertEqual(resp_direta.filtros_aplicados.get("sigla_uf"), "DF")
+
+        resp_tend = self.assistente.responder(self.conn, "o salario subiu ou caiu?")
+        self.assertTrue(resp_tend.suportada)
+        self.assertEqual(resp_tend.intencao, "consulta_semantica")
+        self.assertEqual(resp_tend.filtros_aplicados.get("operacao_semantica"), "serie")
+
+        resp_df_go = self.assistente.responder(self.conn, "compare DF e GO")
+        self.assertTrue(resp_df_go.suportada)
+        self.assertEqual(resp_df_go.intencao, "consulta_semantica")
+        self.assertEqual(sorted(linha[0] for linha in resp_df_go.linhas), ["DF", "GO"])
+
+        resp_as = self.assistente.responder(self.conn, "quanto ganha um analista de sistemas?")
+        self.assertTrue(resp_as.suportada)
+        self.assertEqual(resp_as.intencao, "cbo_ocupacao")
+        self.assertIn(resp_as.ocupacoes_resolvidas[0]["codigo_cbo"], {"212405", "317110"})
+
+    def test_extremos_salariais_nao_revelam_salario_individual(self) -> None:
+        # Recorte com uma única admissão: MIN, MAX e quantis seriam o salário dessa pessoa.
+        cbo, ano = self.conn.execute("""
+            select codigo_cbo, ano from gold.fct_movimentacao
+            where is_identificado and is_centro_oeste and saldo_movimentacao = 1 and salario_valido
+              and sigla_uf = 'DF'
+            group by codigo_cbo, ano having count(*) = 1
+            order by codigo_cbo, ano limit 1
+        """).fetchone()
+        resp = self.assistente.responder(
+            self.conn, f"qual o maior salario registrado para o CBO {cbo} no DF em {ano}?"
+        )
+        self.assertEqual(resp.intencao, "distribuicao_salarial")
+        self.assertEqual(resp.linhas, [])
+
+    def test_extremos_salariais_e_ranking_todas_profissoes(self) -> None:
+        # 1. Regressão: "quero o maior salario entre todas as profissoes" jamais cai em cbo_ocupacao com ruído
+        resp_todas = self.assistente.responder(
+            self.conn, "quero o maior salario entre todas as profissoes"
+        )
+        self.assertTrue(resp_todas.suportada)
+        self.assertEqual(resp_todas.intencao, "consulta_semantica")
+        self.assertEqual(resp_todas.filtros_aplicados.get("dimensao_semantica"), "codigo_cbo")
+        self.assertEqual(resp_todas.ocupacoes_resolvidas, [])
+        self.assertIn("salario_mediano", resp_todas.colunas)
+        self.assertIn("salario_maximo", resp_todas.colunas)
+        idx_qtd = resp_todas.colunas.index("qtd_salarios_admissao")
+        self.assertTrue(all(linha[idx_qtd] >= 5 for linha in resp_todas.linhas))
+
+        # 2. Pedido explícito de MAX (não a média): retorna distribuição completa e válida (LGPD — agregado)
+        resp_max = self.assistente.responder(
+            self.conn, "eu quero saber o maior salario, nao o maior salario medio"
+        )
+        self.assertTrue(resp_max.suportada)
+        self.assertEqual(resp_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_max.filtros_aplicados.get("foco_distribuicao"), "maximo")
+        self.assertEqual(len(resp_max.linhas), 1)
+        dados_max = dict(zip(resp_max.colunas, resp_max.linhas[0]))
+        self.assertGreater(dados_max["qtd_salarios_validos"], 0)
+        self.assertGreater(float(dados_max["salario_minimo"]), 0.0)
+        self.assertLessEqual(float(dados_max["salario_minimo"]), float(dados_max["salario_mediano"]))
+        self.assertLessEqual(float(dados_max["salario_mediano"]), float(dados_max["salario_p99"]))
+        self.assertLessEqual(float(dados_max["salario_p99"]), float(dados_max["salario_maximo"]))
+        self.assertLessEqual(float(dados_max["salario_maximo"]), 150000.0)
+
+        # 3. Mediana filtrada por UF, menor registrado, e frase "que já foi pago"
+        resp_med_df = self.assistente.responder(self.conn, "qual a mediana salarial no DF?")
+        self.assertTrue(resp_med_df.suportada)
+        self.assertEqual(resp_med_df.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_med_df.filtros_aplicados.get("sigla_uf"), "DF")
+        self.assertEqual(resp_med_df.filtros_aplicados.get("foco_distribuicao"), "mediana")
+
+        resp_min = self.assistente.responder(self.conn, "qual o menor salario registrado?")
+        self.assertEqual(resp_min.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_min.filtros_aplicados.get("foco_distribuicao"), "minimo")
+
+        resp_pago = self.assistente.responder(self.conn, "qual o maior salario que ja foi pago no CAGED?")
+        self.assertEqual(resp_pago.intencao, "distribuicao_salarial")
+
+        # 4. Maior salário registrado filtrado por ocupação específica e agrupado por profissão
+        resp_prog_max = self.assistente.responder(self.conn, "qual o maior salario registrado de programador?")
+        self.assertTrue(resp_prog_max.suportada)
+        self.assertEqual(resp_prog_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_prog_max.ocupacoes_resolvidas[0]["codigo_cbo"], "317110")
+        self.assertEqual(len(resp_prog_max.linhas), 1)
+
+        resp_cbo_max = self.assistente.responder(
+            self.conn, "qual o maior salario absoluto entre todas as profissoes?"
+        )
+        self.assertTrue(resp_cbo_max.suportada)
+        self.assertEqual(resp_cbo_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_cbo_max.filtros_aplicados.get("agrupamento_distribuicao"), "codigo_cbo")
+        self.assertTrue(resp_cbo_max.linhas)
+        idx_qtd_dist = resp_cbo_max.colunas.index("qtd_salarios_validos")
+        self.assertTrue(all(linha[idx_qtd_dist] >= 5 for linha in resp_cbo_max.linhas))
 
 
 if __name__ == "__main__":

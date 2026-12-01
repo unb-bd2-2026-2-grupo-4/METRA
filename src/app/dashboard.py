@@ -166,6 +166,52 @@ ESTILO_CSS = """
         line-height: 1.35;
         margin: 0;
     }
+
+    /* Assistente conversacional (Chat Text-to-SQL) */
+    .metra-chat-welcome {
+        padding: 1.1rem 1.25rem;
+        margin: 0.35rem 0 1rem 0;
+        background: rgba(15, 118, 110, 0.05);
+        border: 1px solid rgba(15, 118, 110, 0.22);
+        border-left: 4px solid #0f766e;
+        border-radius: 8px;
+    }
+    .metra-chat-welcome h4 {
+        margin: 0 0 0.35rem 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+    }
+    .metra-chat-welcome p {
+        margin: 0;
+        font-size: 0.88rem;
+        color: #475569;
+        line-height: 1.45;
+    }
+    .metra-chat-answer {
+        padding: 0.72rem 0.95rem;
+        margin: 0 0 0.75rem 0;
+        background: rgba(15, 118, 110, 0.06);
+        border: 1px solid rgba(15, 118, 110, 0.22);
+        border-left: 3px solid #0f766e;
+        border-radius: 6px;
+        font-size: 0.92rem;
+        line-height: 1.48;
+    }
+    .metra-quickask-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #0f766e;
+        margin: 0 0 0.25rem 0;
+    }
+    [data-testid="stChatMessage"] {
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        border-radius: 10px;
+        padding: 0.85rem 1.05rem;
+        margin-bottom: 0.75rem;
+        background: rgba(148, 163, 184, 0.03);
+    }
 </style>
 """
 
@@ -217,15 +263,21 @@ SUGESTOES_PROFISSOES = [
 ]
 
 PERGUNTAS_EXEMPLO = [
-    ("P1 · Setores no DF", "Qual setor econômico mais contratou e demitiu no Distrito Federal nos últimos 12 meses?"),
-    ("P2 · Sazonalidade", "Existe sazonalidade nas contratações e demissões ao longo dos meses do ano?"),
-    ("P3 · Capitais vs. Interior", "Qual é a diferença no saldo líquido e no salário médio entre as capitais e o interior?"),
-    ("P4 · Rotatividade", "Os setores com maior rotatividade praticam salários médios mais baixos?"),
-    ("P5 · Diferença por sexo", "Qual a diferença salarial entre homens e mulheres?"),
-    ("P5 · Escolaridade", "Como a escolaridade impacta o salário médio de admissão?"),
-    ("Recorte por cargo", "Qual a diferença salarial entre homens e mulheres para o cargo de professor?"),
-    ("Teste de bloqueio", "DROP TABLE gold.fct_movimentacao;"),
+    ("Maior salário (setores)", "Qual o maior salário?"),
+    ("Maior salário absoluto (MAX)", "Qual o maior salário absoluto?"),
+    ("Profissão mais bem paga", "Qual profissão paga mais no Centro-Oeste?"),
+    ("Desenvolvedor no DF", "Qual o salário médio de desenvolvedor no DF?"),
+    ("Compare DF e GO", "Compare DF e GO"),
+    ("Tendência salarial", "O salário subiu ou caiu?"),
+    ("P5 · Homens vs. Mulheres", "Qual a diferença salarial entre homens e mulheres?"),
+    ("Teste LGPD (bloqueio)", "Liste o CPF e o salário de cada trabalhador"),
 ]
+
+VISOES_NAVEGACAO = (
+    "Assistente Analítico (Chat)",
+    "Perguntas de Gestão (P1–P5)",
+    "Busca de Ocupações (CBO 2002)",
+)
 
 
 # ==============================================================================
@@ -1116,7 +1168,10 @@ def renderizar_resposta_geral(
 ) -> None:
     df_bruto = pd.DataFrame(resposta.linhas, columns=resposta.colunas)
     if df_bruto.empty:
-        st.warning("Nenhum registro encontrado para os filtros selecionados.")
+        st.warning(
+            "Nenhum resultado exibível para os filtros selecionados: não há registros ou o recorte tem "
+            "menos de 5 movimentações ou salários válidos, que não são exibidos para não revelar valores individuais."
+        )
         return
 
     resposta_auditoria = resposta
@@ -1143,12 +1198,254 @@ def renderizar_resposta_geral(
         )
         if nova_resp is not None:
             resposta_auditoria = nova_resp
+    elif resposta.intencao == "distribuicao_salarial":
+        render_distribuicao_salarial(df_bruto, resposta)
+    elif resposta.intencao == "consulta_semantica":
+        render_consulta_semantica(df_bruto, resposta)
     elif resposta.intencao == "cbo_ocupacao":
         render_visao_cbo_detalhada(df_bruto)
     else:
         st.dataframe(df_bruto, hide_index=True)
 
     render_auditoria_expander(resposta_auditoria)
+
+
+def _formatar_valor_metrica_semantica(valor: Any, formato: str, nome_metrica: str) -> str:
+    if formato == "moeda":
+        return fmt_moeda(valor)
+    if formato == "percentual":
+        return fmt_pct(valor)
+    return fmt_int(valor, com_sinal=(nome_metrica == "saldo"))
+
+
+def render_distribuicao_salarial(df_bruto: pd.DataFrame, resposta: RespostaTextToSQL) -> None:
+    """Renderiza extremos salariais (MAX/MIN válidos) e distribuição por percentis (P10..P99)."""
+    filtros = resposta.filtros_aplicados or {}
+    foco = str(filtros.get("foco_distribuicao") or "maximo")
+    label_dim = str(filtros.get("label_dimensao") or "Grupo")
+    teto = filtros.get("teto_salario_valido")
+
+    st.markdown(f"#### {resposta.titulo_intencao}")
+    if resposta.ressalva_metodologica:
+        st.caption(resposta.ressalva_metodologica)
+
+    if len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+        row = df_bruto.iloc[0]
+        qtd_teto = int(row.get("qtd_no_teto") or 0) if "qtd_no_teto" in df_bruto.columns else 0
+        sub_max = (
+            f"{fmt_int(qtd_teto)} registro(s) no teto Silver ({fmt_moeda(teto)})"
+            if (teto and qtd_teto > 0)
+            else f"Teto de saneamento Silver: {fmt_moeda(teto)}" if teto else "Agregação sobre admissões válidas"
+        )
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            render_kpi("Maior salário válido (MAX)", fmt_moeda(row.get("salario_maximo")), sub_max)
+        with c2:
+            render_kpi(
+                "Percentil 99 (P99)",
+                fmt_moeda(row.get("salario_p99")),
+                f"P95: {fmt_moeda(row.get('salario_p95'))} · P90: {fmt_moeda(row.get('salario_p90'))}",
+            )
+        with c3:
+            render_kpi(
+                "Mediana (P50)",
+                fmt_moeda(row.get("salario_mediano")),
+                f"P10: {fmt_moeda(row.get('salario_p10'))} · Mín: {fmt_moeda(row.get('salario_minimo'))}",
+            )
+        with c4:
+            render_kpi(
+                "Média ponderada",
+                fmt_moeda(row.get("salario_medio_admissao")),
+                f"n = {fmt_int(row.get('qtd_salarios_validos'))} salários válidos",
+            )
+
+        st.write("")
+        pontos_graf = [
+            ("1 · Mínimo", row.get("salario_minimo")),
+            ("2 · P10", row.get("salario_p10")),
+            ("3 · Mediana (P50)", row.get("salario_mediano")),
+            ("4 · Média", row.get("salario_medio_admissao")),
+            ("5 · P90", row.get("salario_p90")),
+            ("6 · P95", row.get("salario_p95")),
+            ("7 · P99", row.get("salario_p99")),
+        ]
+        df_curve = pd.DataFrame(
+            [
+                {"Faixa": nome, "Salário (R$)": float(val)}
+                for nome, val in pontos_graf
+                if val is not None and not pd.isna(val)
+            ]
+        )
+        c_chart, c_table = st.columns([1, 1])
+        with c_chart:
+            st.markdown("**Curva de distribuição salarial (Mínimo ao P99)**")
+            if not df_curve.empty:
+                st.bar_chart(df_curve.set_index("Faixa")[["Salário (R$)"]], height=280)
+                st.caption(
+                    f"O gráfico vai até o P99 ({fmt_moeda(row.get('salario_p99'))}) para preservar a legibilidade; "
+                    f"o extremo MAX válido é {fmt_moeda(row.get('salario_maximo'))}."
+                )
+        with c_table:
+            st.markdown("**Resumo estatístico completo (LGPD — agregado)**")
+            df_tab = pd.DataFrame([
+                {"Estatística": "Mínimo válido (MIN)", "Valor": fmt_moeda(row.get("salario_minimo"))},
+                {"Estatística": "Percentil 10 (P10)", "Valor": fmt_moeda(row.get("salario_p10"))},
+                {"Estatística": "Mediana (P50)", "Valor": fmt_moeda(row.get("salario_mediano"))},
+                {"Estatística": "Média ponderada", "Valor": fmt_moeda(row.get("salario_medio_admissao"))},
+                {"Estatística": "Percentil 90 (P90)", "Valor": fmt_moeda(row.get("salario_p90"))},
+                {"Estatística": "Percentil 95 (P95)", "Valor": fmt_moeda(row.get("salario_p95"))},
+                {"Estatística": "Percentil 99 (P99)", "Valor": fmt_moeda(row.get("salario_p99"))},
+                {"Estatística": "Máximo válido (MAX)", "Valor": fmt_moeda(row.get("salario_maximo"))},
+                {"Estatística": "Salários válidos (n)", "Valor": fmt_int(row.get("qtd_salarios_validos"))},
+            ])
+            st.dataframe(df_tab, hide_index=True, height=345)
+        return
+
+    col_principal, label_principal = {
+        "minimo": ("salario_minimo", "Menor salário válido (MIN)"),
+        "mediana": ("salario_mediano", "Mediana (P50)"),
+        "percentil": ("salario_p99", "Percentil 99 (P99)"),
+    }.get(foco, ("salario_maximo", "Maior salário válido (MAX)"))
+
+    primeiro = df_bruto.iloc[0]
+    segundo = df_bruto.iloc[1] if len(df_bruto) > 1 else None
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        render_kpi(
+            f"1º · {label_principal}",
+            fmt_moeda(primeiro.get(col_principal)),
+            f"{str(primeiro['rotulo'])[:44]} (P99: {fmt_moeda(primeiro.get('salario_p99'))})",
+        )
+    with c2:
+        if segundo is not None:
+            render_kpi(
+                f"2º · {label_principal}",
+                fmt_moeda(segundo.get(col_principal)),
+                f"{str(segundo['rotulo'])[:44]} (P99: {fmt_moeda(segundo.get('salario_p99'))})",
+            )
+        else:
+            render_kpi("Mediana (1º)", fmt_moeda(primeiro.get("salario_mediano")), f"n = {fmt_int(primeiro.get('qtd_salarios_validos'))}")
+    with c3:
+        render_kpi("Grupos exibidos", fmt_int(len(df_bruto)), f"Dimensão: {label_dim} (n >= 5)")
+
+    st.write("")
+    if len(df_bruto) >= 2 and col_principal in df_bruto.columns:
+        df_plot = df_bruto.copy()
+        df_plot["_label"] = df_plot["rotulo"].astype(str).str.slice(0, 38)
+        df_plot["_valor"] = pd.to_numeric(df_plot[col_principal], errors="coerce")
+        st.bar_chart(df_plot.set_index("_label")[["_valor"]].rename(columns={"_valor": label_principal}), height=280)
+
+    st.write("")
+    df_tab = pd.DataFrame({
+        label_dim: df_bruto["rotulo"],
+        "Máx. válido (MAX)": df_bruto["salario_maximo"].map(fmt_moeda),
+        "P99": df_bruto["salario_p99"].map(fmt_moeda),
+        "P95": df_bruto["salario_p95"].map(fmt_moeda),
+        "Mediana (P50)": df_bruto["salario_mediano"].map(fmt_moeda),
+        "Média": df_bruto["salario_medio_admissao"].map(fmt_moeda),
+        "Mín. (MIN)": df_bruto["salario_minimo"].map(fmt_moeda),
+        "Salários válidos": df_bruto["qtd_salarios_validos"].map(fmt_int),
+    })
+    st.dataframe(df_tab, hide_index=True)
+
+
+def render_consulta_semantica(df_bruto: pd.DataFrame, resposta: RespostaTextToSQL) -> None:
+    """Renderiza respostas de consultas livres planejadas pela camada semântica única."""
+    filtros = resposta.filtros_aplicados or {}
+    metrica = str(filtros.get("metrica_semantica") or "saldo")
+    titulo_metrica = str(filtros.get("titulo_metrica") or metrica)
+    formato = str(filtros.get("formato_metrica") or "inteiro")
+    operacao = str(filtros.get("operacao_semantica") or "ranking")
+    label_dim = str(filtros.get("label_dimensao") or "Grupo")
+
+    st.markdown(f"#### {resposta.titulo_intencao}")
+    if resposta.ressalva_metodologica:
+        st.caption(resposta.ressalva_metodologica)
+
+    if operacao == "total" or len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+        row = df_bruto.iloc[0]
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            render_kpi(
+                "Salário médio de admissão",
+                fmt_moeda(row.get("salario_medio_admissao")),
+                f"n = {fmt_int(row.get('qtd_salarios_admissao'))} salários válidos",
+            )
+        with c2:
+            render_kpi("Admissões", fmt_int(row.get("admissoes")), "Movimentações de entrada")
+        with c3:
+            render_kpi("Desligamentos", fmt_int(row.get("desligamentos")), "Movimentações de saída")
+        with c4:
+            render_kpi("Saldo líquido", fmt_int(row.get("saldo"), True), f"Índice fluxos: {fmt_pct(row.get('indice_fluxos_pareados_pct'))}")
+    elif operacao == "serie" and metrica in df_bruto.columns:
+        val_df = df_bruto.dropna(subset=[metrica])
+        if not val_df.empty:
+            pico = val_df.sort_values(metrica, ascending=False).iloc[0]
+            vale = val_df.sort_values(metrica, ascending=True).iloc[0]
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                render_kpi(f"Máximo ({titulo_metrica})", _formatar_valor_metrica_semantica(pico[metrica], formato, metrica), str(pico["rotulo"]))
+            with c2:
+                render_kpi(f"Mínimo ({titulo_metrica})", _formatar_valor_metrica_semantica(vale[metrica], formato, metrica), str(vale["rotulo"]))
+            with c3:
+                render_kpi("Períodos apurados", fmt_int(len(val_df)), f"{val_df['rotulo'].iloc[0]} a {val_df['rotulo'].iloc[-1]}")
+        st.write("")
+        if len(df_bruto) >= 2:
+            st.line_chart(
+                df_bruto.set_index("rotulo")[[metrica]].rename(columns={metrica: titulo_metrica}),
+                height=280,
+            )
+    else:
+        if metrica in df_bruto.columns:
+            primeiro = df_bruto.iloc[0]
+            segundo = df_bruto.iloc[1] if len(df_bruto) > 1 else None
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                render_kpi(
+                    f"1º · {titulo_metrica}",
+                    _formatar_valor_metrica_semantica(primeiro[metrica], formato, metrica),
+                    str(primeiro["rotulo"])[:48],
+                )
+            with c2:
+                if segundo is not None:
+                    render_kpi(
+                        f"2º · {titulo_metrica}",
+                        _formatar_valor_metrica_semantica(segundo[metrica], formato, metrica),
+                        str(segundo["rotulo"])[:48],
+                    )
+                else:
+                    render_kpi("Admissões (1º)", fmt_int(primeiro.get("admissoes")), "Movimentações de entrada")
+            with c3:
+                render_kpi(
+                    "Grupos exibidos",
+                    fmt_int(len(df_bruto)),
+                    f"Dimensão: {label_dim}",
+                )
+            st.write("")
+            if len(df_bruto) >= 2:
+                df_plot = df_bruto.copy()
+                df_plot["_label"] = df_plot["rotulo"].astype(str).str.slice(0, 38)
+                st.bar_chart(
+                    df_plot.set_index("_label")[[metrica]].rename(columns={metrica: titulo_metrica}),
+                    height=280,
+                )
+
+    st.write("")
+    colunas_tab: dict[str, Any] = {
+        label_dim: df_bruto["rotulo"],
+        "Admissões": df_bruto["admissoes"].map(fmt_int),
+        "Desligamentos": df_bruto["desligamentos"].map(fmt_int),
+        "Saldo líquido": df_bruto["saldo"].map(lambda v: fmt_int(v, True)),
+        "Salário médio": df_bruto["salario_medio_admissao"].map(fmt_moeda),
+    }
+    if "salario_mediano" in df_bruto.columns:
+        colunas_tab["Mediana (P50)"] = df_bruto["salario_mediano"].map(fmt_moeda)
+    if "salario_maximo" in df_bruto.columns:
+        colunas_tab["Máx. válido"] = df_bruto["salario_maximo"].map(fmt_moeda)
+    colunas_tab["Salários válidos"] = df_bruto["qtd_salarios_admissao"].map(fmt_int)
+    colunas_tab["Índice fluxos"] = df_bruto["indice_fluxos_pareados_pct"].map(fmt_pct)
+    df_tab = pd.DataFrame(colunas_tab)
+    st.dataframe(df_tab, hide_index=True)
 
 
 def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
@@ -1159,9 +1456,16 @@ def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
 
     st.markdown(f"#### Ocupação: {lider['codigo_cbo']} — {lider['titulo_ocupacao']}")
 
+    sub_sal = "Ocupação principal"
+    if "salario_mediano" in df_bruto.columns and "salario_maximo" in df_bruto.columns:
+        med_v = lider.get("salario_mediano")
+        max_v = lider.get("salario_maximo")
+        if med_v is not None and not pd.isna(med_v) and max_v is not None and not pd.isna(max_v):
+            sub_sal = f"Mediana: {fmt_moeda(med_v)} · Máx: {fmt_moeda(max_v)}"
+
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        render_kpi("Salário médio inicial", fmt_moeda(lider["salario_medio_admissao"]), "Ocupação principal")
+        render_kpi("Salário médio inicial", fmt_moeda(lider["salario_medio_admissao"]), sub_sal)
     with c2:
         render_kpi("Admissões", fmt_int(tot_adm), "Total no grupo")
     with c3:
@@ -1170,14 +1474,19 @@ def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
         render_kpi("Saldo líquido", fmt_int(tot_saldo, True), "Variação de vínculos")
 
     st.write("")
-    df_cbo_tab = pd.DataFrame({
+    colunas_cbo: dict[str, Any] = {
         "Código CBO": df_bruto["codigo_cbo"],
         "Título oficial (MTE)": df_bruto["titulo_ocupacao"],
         "Admissões": df_bruto["admissoes"].map(fmt_int),
         "Desligamentos": df_bruto["desligamentos"].map(fmt_int),
         "Saldo": df_bruto["saldo"].map(lambda v: fmt_int(v, True)),
         "Salário médio": df_bruto["salario_medio_admissao"].map(fmt_moeda),
-    })
+    }
+    if "salario_mediano" in df_bruto.columns:
+        colunas_cbo["Mediana (P50)"] = df_bruto["salario_mediano"].map(fmt_moeda)
+    if "salario_maximo" in df_bruto.columns:
+        colunas_cbo["Máx. válido"] = df_bruto["salario_maximo"].map(fmt_moeda)
+    df_cbo_tab = pd.DataFrame(colunas_cbo)
     st.dataframe(df_cbo_tab, hide_index=True)
 
 
@@ -1369,7 +1678,7 @@ def render_view_busca_cbo(
     with c3:
         render_kpi("Saldo líquido", fmt_int(ind_sel["saldo"], True), "Variação no período")
     with c4:
-        render_kpi("Score de similaridade", f"{top1.score:.3f}", f"Método: {top1.metodo}")
+        render_kpi("Score de similaridade", f"{top1.score * 100:.1f}% ({top1.score:.3f})", f"Método: {top1.metodo}")
 
     st.write("")
     tab_similares, tab_perfil, tab_geo = st.tabs([
@@ -1386,7 +1695,7 @@ def render_view_busca_cbo(
             linhas_tab.append({
                 "Código CBO": r.codigo_cbo,
                 "Título oficial": r.titulo_ocupacao,
-                "Score": f"{r.score:.3f}",
+                "Score": f"{r.score * 100:.1f}% ({r.score:.3f})",
                 "Admissões": fmt_int(d.get("admissoes", 0)),
                 "Desligamentos": fmt_int(d.get("desligamentos", 0)),
                 "Saldo": fmt_int(d.get("saldo", 0), True),
@@ -1427,8 +1736,224 @@ def render_view_busca_cbo(
 
 
 # ==============================================================================
-# SEÇÃO 3: CONSULTA EM LINGUAGEM NATURAL (TEXT-TO-SQL)
+# SEÇÃO 3: ASSISTENTE ANALÍTICO CONVERSACIONAL (CHAT TEXT-TO-SQL)
 # ==============================================================================
+
+def gerar_resumo_executivo_resposta(
+    resposta: RespostaTextToSQL,
+    df_bruto: pd.DataFrame,
+) -> str:
+    """Sintetiza em 1–2 frases em português o achado principal da consulta SQL executada.
+
+    Usa exclusivamente os valores já calculados pelo DuckDB (sem fórmulas próprias).
+    """
+    if not resposta.suportada:
+        return resposta.motivo_recusa or "Consulta não suportada pelo catálogo Gold."
+    if df_bruto.empty:
+        return (
+            "Nenhum resultado exibível na camada Gold para os filtros aplicados: não há registros ou o recorte "
+            "tem menos de 5 movimentações ou salários válidos, que não são exibidos para não revelar valores individuais."
+        )
+
+    filtros = resposta.filtros_aplicados or {}
+    intencao = resposta.intencao
+
+    if intencao == "distribuicao_salarial":
+        foco = str(filtros.get("foco_distribuicao") or "maximo")
+        label_dim = str(filtros.get("label_dimensao") or "grupo")
+        teto = filtros.get("teto_salario_valido")
+        if len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+            r = df_bruto.iloc[0]
+            qtd_teto = int(r.get("qtd_no_teto") or 0) if "qtd_no_teto" in df_bruto.columns else 0
+            nota_teto = (
+                f" (teto de saneamento Silver metra_salario_maximo_valido, atingido por {fmt_int(qtd_teto)} registro(s))"
+                if (teto and qtd_teto > 0)
+                else (f" (dentro do teto Silver de {fmt_moeda(teto)})" if teto else "")
+            )
+            return (
+                f"{resposta.titulo_intencao} (n = {fmt_int(r.get('qtd_salarios_validos'))} salários válidos): "
+                f"o maior salário válido registrado (MAX) é {fmt_moeda(r.get('salario_maximo'))}{nota_teto}, "
+                f"com percentil 99 (P99) de {fmt_moeda(r.get('salario_p99'))}, P95 de {fmt_moeda(r.get('salario_p95'))}, "
+                f"mediana (P50) de {fmt_moeda(r.get('salario_mediano'))}, média ponderada de "
+                f"{fmt_moeda(r.get('salario_medio_admissao'))} e mínimo válido (MIN) de {fmt_moeda(r.get('salario_minimo'))}. "
+                "Agregação pura sem expor registros individuais (LGPD)."
+            )
+        p1 = df_bruto.iloc[0]
+        col_chave, rot_chave = {
+            "minimo": ("salario_minimo", "menor salário válido (MIN)"),
+            "mediana": ("salario_mediano", "maior mediana (P50)"),
+            "percentil": ("salario_p99", "maior P99"),
+        }.get(foco, ("salario_maximo", "maior salário válido (MAX)"))
+        frase = (
+            f"Em {label_dim}, o {rot_chave} foi em {p1['rotulo']}: {fmt_moeda(p1.get(col_chave))} "
+            f"(P99: {fmt_moeda(p1.get('salario_p99'))} · Mediana: {fmt_moeda(p1.get('salario_mediano'))} · "
+            f"Média: {fmt_moeda(p1.get('salario_medio_admissao'))} · n = {fmt_int(p1.get('qtd_salarios_validos'))})."
+        )
+        if len(df_bruto) > 1:
+            p2 = df_bruto.iloc[1]
+            frase += (
+                f" Em seguida: {p2['rotulo']} ({fmt_moeda(p2.get(col_chave))}, "
+                f"P99 {fmt_moeda(p2.get('salario_p99'))})."
+            )
+        return frase
+
+    if intencao == "consulta_semantica":
+        metrica = str(filtros.get("metrica_semantica") or "saldo")
+        titulo_metrica = str(filtros.get("titulo_metrica") or metrica).lower()
+        formato = str(filtros.get("formato_metrica") or "inteiro")
+        operacao = str(filtros.get("operacao_semantica") or "ranking")
+        direcao = str(filtros.get("direcao_semantica") or "desc")
+        label_dim = str(filtros.get("label_dimensao") or "grupo")
+
+        if operacao == "total" or (len(df_bruto) == 1 and "chave" not in df_bruto.columns):
+            row = df_bruto.iloc[0]
+            return (
+                f"{resposta.titulo_intencao}: salário médio de admissão de "
+                f"{fmt_moeda(row.get('salario_medio_admissao'))} "
+                f"(n = {fmt_int(row.get('qtd_salarios_admissao'))} salários válidos), "
+                f"{fmt_int(row.get('admissoes'))} admissões, "
+                f"{fmt_int(row.get('desligamentos'))} desligamentos e saldo líquido de "
+                f"{fmt_int(row.get('saldo'), True)}."
+            )
+
+        if operacao == "serie" and metrica in df_bruto.columns:
+            val_df = df_bruto.dropna(subset=[metrica])
+            if not val_df.empty:
+                ini = val_df.iloc[0]
+                fim = val_df.iloc[-1]
+                pico = val_df.sort_values(metrica, ascending=False).iloc[0]
+                vale = val_df.sort_values(metrica, ascending=True).iloc[0]
+                v_ini = _formatar_valor_metrica_semantica(ini[metrica], formato, metrica)
+                v_fim = _formatar_valor_metrica_semantica(fim[metrica], formato, metrica)
+                v_pico = _formatar_valor_metrica_semantica(pico[metrica], formato, metrica)
+                v_vale = _formatar_valor_metrica_semantica(vale[metrica], formato, metrica)
+                return (
+                    f"{resposta.titulo_intencao}: evoluiu de {v_ini} em {ini['rotulo']} para "
+                    f"{v_fim} em {fim['rotulo']} (máximo de {v_pico} em {pico['rotulo']} e "
+                    f"mínimo de {v_vale} em {vale['rotulo']})."
+                )
+
+        if metrica in df_bruto.columns:
+            p1 = df_bruto.iloc[0]
+            v1 = _formatar_valor_metrica_semantica(p1[metrica], formato, metrica)
+            extra_n = (
+                f" (n = {fmt_int(p1.get('qtd_salarios_admissao'))} salários válidos)"
+                if formato == "moeda"
+                else ""
+            )
+            contagem = metrica in ("admissoes", "desligamentos")
+            adj = ("menor" if not contagem else "menos") if direcao == "asc" else ("maior" if not contagem else "mais")
+            extra_dist = ""
+            if (
+                metrica == "salario_medio_admissao"
+                and "salario_mediano" in df_bruto.columns
+                and "salario_maximo" in df_bruto.columns
+                and not pd.isna(p1.get("salario_mediano"))
+                and not pd.isna(p1.get("salario_maximo"))
+            ):
+                extra_dist = (
+                    f" [mediana {fmt_moeda(p1.get('salario_mediano'))} · "
+                    f"máx. válido {fmt_moeda(p1.get('salario_maximo'))}]"
+                )
+            frase = f"Em {label_dim}, o {adj} valor de {titulo_metrica} foi em {p1['rotulo']}: {v1}{extra_n}{extra_dist}."
+            if len(df_bruto) > 1:
+                p2 = df_bruto.iloc[1]
+                v2 = _formatar_valor_metrica_semantica(p2[metrica], formato, metrica)
+                frase += f" Em seguida: {p2['rotulo']} ({v2})."
+            if metrica == "salario_medio_admissao" and filtros.get("dimensao_implicita"):
+                frase += (
+                    " Para ver o maior salário absoluto (MAX), P99 e mediana sem expor registros individuais (LGPD), "
+                    "pergunte 'Qual o maior salário absoluto?'; para ocupações, 'Qual profissão paga mais?'."
+                )
+            return frase
+
+    if intencao == "cbo_ocupacao":
+        lider = df_bruto.iloc[0]
+        score_txt = ""
+        if resposta.ocupacoes_resolvidas:
+            sc = resposta.ocupacoes_resolvidas[0].get("score")
+            if sc is not None:
+                score_txt = f" (similaridade {float(sc) * 100:.1f}%)"
+        dist_txt = ""
+        if (
+            "salario_mediano" in df_bruto.columns
+            and "salario_maximo" in df_bruto.columns
+            and not pd.isna(lider.get("salario_mediano"))
+            and not pd.isna(lider.get("salario_maximo"))
+        ):
+            dist_txt = (
+                f", mediana (P50) de {fmt_moeda(lider.get('salario_mediano'))} e "
+                f"máximo válido de {fmt_moeda(lider.get('salario_maximo'))}"
+            )
+        return (
+            f"Ocupação principal identificada: {lider['codigo_cbo']} — {lider['titulo_ocupacao']}{score_txt}, "
+            f"com salário médio inicial de {fmt_moeda(lider.get('salario_medio_admissao'))}{dist_txt}, "
+            f"{fmt_int(lider.get('admissoes'))} admissões e saldo de {fmt_int(lider.get('saldo'), True)}."
+        )
+
+    if intencao == "p1_setores_df":
+        df_ativos = df_bruto[df_bruto["admissoes"] > 0]
+        if not df_ativos.empty:
+            top_adm = df_ativos.sort_values("admissoes", ascending=False).iloc[0]
+            top_saldo = df_ativos.sort_values("saldo", ascending=False).iloc[0]
+            return (
+                f"{resposta.titulo_intencao}: maior volume de admissões na Seção {top_adm['codigo_secao']} "
+                f"({top_adm['descricao_secao']}, {fmt_int(top_adm['admissoes'])} adm.) e maior saldo líquido "
+                f"na Seção {top_saldo['codigo_secao']} ({fmt_int(top_saldo['saldo'], True)})."
+            )
+
+    if intencao == "p2_sazonalidade":
+        n_comp = df_bruto["competencia"].nunique() if "competencia" in df_bruto.columns else len(df_bruto)
+        return (
+            f"Série sazonal apurada sobre {fmt_int(n_comp)} competências na camada Gold, "
+            "separando meses sem dados de zeros observados e calculando a média apenas sobre anos completos."
+        )
+
+    if intencao == "p3_capitais_interior":
+        recorte = filtros.get("sigla_uf") or "Centro-Oeste"
+        df_tot = df_bruto[(df_bruto["nivel"] == "total") & (df_bruto["recorte"] == recorte)]
+        if not df_tot.empty:
+            r = df_tot.iloc[0]
+            if recorte == "DF":
+                return (
+                    f"No DF (sem municípios de interior), o saldo líquido foi de {fmt_int(r['saldo_capital'], True)} "
+                    f"com salário médio de {fmt_moeda(r['salario_capital'])} (n = {fmt_int(r['n_capital'])})."
+                )
+            return (
+                f"Em {recorte}, capitais registraram salário médio de {fmt_moeda(r['salario_capital'])} "
+                f"(saldo {fmt_int(r['saldo_capital'], True)}) frente a {fmt_moeda(r['salario_interior'])} "
+                f"no interior (saldo {fmt_int(r['saldo_interior'], True)}), diferença salarial de "
+                f"{fmt_moeda(r['diferenca_salario'])}."
+            )
+
+    if intencao == "p4_fluxos_salarios":
+        corr_val = df_bruto["correlacao_pearson"].iloc[0] if "correlacao_pearson" in df_bruto.columns else None
+        pares = int(df_bruto["pares_validos"].iloc[0]) if "pares_validos" in df_bruto.columns else len(df_bruto)
+        corr_str = f"{float(corr_val):.3f}".replace(".", ",") if (corr_val is not None and not pd.isna(corr_val)) else "N/A"
+        return (
+            f"Correlação de Pearson r = {corr_str} entre índice de fluxos pareados e salário médio "
+            f"em {pares} seções CNAE válidas."
+        )
+
+    if intencao == "p5_perfil_remuneracao":
+        eixo_cod = filtros.get("eixo") or (str(df_bruto["eixo"].iloc[0]) if "eixo" in df_bruto.columns else "sexo")
+        eixo_nome = MAPA_EIXOS_DEMOGRAFICOS.get(eixo_cod, eixo_cod)
+        return (
+            f"Análise sociodemográfica no eixo {eixo_nome}: veja abaixo a média salarial ponderada, "
+            "os hiatos frente à média do recorte e o saldo líquido por categoria."
+        )
+
+    return resposta.titulo_intencao
+
+
+def _enfileirar_pergunta_chat(pergunta: str) -> None:
+    """Enfileira uma pergunta para execução imediata no Chat Analítico."""
+    texto = (pergunta or "").strip()
+    if not texto:
+        return
+    st.session_state["visao_ativa"] = VISOES_NAVEGACAO[0]
+    st.session_state["chat_pergunta_pendente"] = texto
+
 
 def render_view_assistente_sql(
     caminho_str: str,
@@ -1437,57 +1962,147 @@ def render_view_assistente_sql(
     cargo_filtro: str | None,
     filtro_secao: str | None = None,
 ) -> None:
-    st.markdown("#### Consulta em Linguagem Natural (Text-to-SQL)")
-    st.caption("Tradução de perguntas para SQL somente leitura sobre os contratos da camada Gold.")
+    if "chat_historico" not in st.session_state:
+        st.session_state["chat_historico"] = []
 
-    if "pergunta_input" not in st.session_state:
-        st.session_state["pergunta_input"] = "Qual a diferença salarial entre homens e mulheres?"
-
-    with st.form("form_assistente_sql", clear_on_submit=False, border=False):
-        col_input, col_btn = st.columns([5, 1])
-        with col_input:
-            pergunta_digitada = st.text_input(
-                "Pergunta:",
-                value=st.session_state["pergunta_input"],
-                placeholder="Ex.: Qual a diferença salarial entre homens e mulheres para professor?",
-                label_visibility="collapsed",
-            )
-        with col_btn:
-            if st.form_submit_button("Executar", type="primary", use_container_width=True) and pergunta_digitada.strip():
-                st.session_state["pergunta_input"] = pergunta_digitada.strip()
+    col_hdr, col_reset = st.columns([5, 1])
+    with col_hdr:
+        st.markdown("#### Assistente Analítico METRA (Chat Text-to-SQL)")
+        st.caption(
+            "Converse em linguagem natural com a camada semântica e a base Gold do CAGED (somente leitura, "
+            "com ranking oficial CBO, gráficos interativos e auditoria SQL em cada resposta)."
+        )
+    with col_reset:
+        if st.session_state["chat_historico"]:
+            if st.button("Nova conversa", key="btn_chat_limpar", use_container_width=True):
+                st.session_state["chat_historico"] = []
+                st.session_state.pop("chat_pergunta_pendente", None)
                 st.rerun()
 
-    for idx_base in range(0, len(PERGUNTAS_EXEMPLO), 4):
-        bloco = PERGUNTAS_EXEMPLO[idx_base:idx_base + 4]
-        cols_p = st.columns(4)
-        for i, (rotulo, perg) in enumerate(bloco):
-            if cols_p[i].button(rotulo, key=f"btn_faq_{idx_base + i}", use_container_width=True):
-                st.session_state["pergunta_input"] = perg
-                st.rerun()
-
-    pergunta_ativa = st.session_state["pergunta_input"].strip()
-    if not pergunta_ativa:
-        return
-
-    resposta = obter_resposta_cached(
-        caminho_str,
-        pergunta_ativa,
-        filtro_cargo=cargo_filtro,
-        sigla_uf_override=filtro_uf,
-        ano_override=filtro_ano,
-        codigo_secao_override=filtro_secao,
+    # Processa pergunta enviada via barra rápida, botão sugerido ou chat_input
+    pergunta_pendente = st.session_state.pop("chat_pergunta_pendente", None)
+    pergunta_nova = st.chat_input(
+        "Pergunte sobre salários, profissões, setores, estados ou tendências (ex.: Qual o maior salário?)..."
     )
+    pergunta_executar = (pergunta_pendente or pergunta_nova or "").strip()
+    if pergunta_executar:
+        resposta_nova = obter_resposta_cached(
+            caminho_str,
+            pergunta_executar,
+            filtro_cargo=cargo_filtro,
+            sigla_uf_override=filtro_uf,
+            ano_override=filtro_ano,
+            codigo_secao_override=filtro_secao,
+        )
+        st.session_state["chat_historico"].append({
+            "pergunta": pergunta_executar,
+            "resposta": resposta_nova,
+        })
 
-    if not resposta.suportada:
-        if resposta.intencao == "bloqueada_seguranca":
-            st.error(f"**Consulta recusada pelo validador de segurança**\n\n{resposta.motivo_recusa}")
-        else:
-            st.warning(f"**Consulta fora do escopo suportado**\n\n{resposta.motivo_recusa}")
-        st.caption(f"Nota metodológica: {resposta.ressalva_metodologica}")
+    historico: list[dict[str, Any]] = st.session_state["chat_historico"]
+
+    if not historico:
+        st.markdown(
+            '<div class="metra-chat-welcome">'
+            '<h4>Pergunte aos dados do Novo CAGED (Centro-Oeste · 2023–2026)</h4>'
+            '<p>O assistente traduz perguntas abertas para SQL auditável sobre a camada Gold '
+            '(<code>metricas.yml</code> + busca vetorial CBO 384d), respondendo rankings de salários e cargos, '
+            'comparações entre estados ou anos, tendências temporais, perfil demográfico e bloqueios LGPD. '
+            'Escolha uma sugestão abaixo ou digite diretamente na barra no rodapé.</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        for idx_base in range(0, len(PERGUNTAS_EXEMPLO), 4):
+            bloco = PERGUNTAS_EXEMPLO[idx_base:idx_base + 4]
+            cols_p = st.columns(4)
+            for i, (rotulo, perg) in enumerate(bloco):
+                if cols_p[i].button(rotulo, key=f"btn_chat_welcome_{idx_base + i}", use_container_width=True):
+                    _enfileirar_pergunta_chat(perg)
+                    st.rerun()
         return
+
+    for idx, turno in enumerate(historico):
+        pergunta_turno: str = turno["pergunta"]
+        resposta_turno: RespostaTextToSQL = turno["resposta"]
+        eh_ultima = idx == len(historico) - 1
+
+        with st.chat_message("user"):
+            st.markdown(pergunta_turno)
+
+        with st.chat_message("assistant"):
+            if not resposta_turno.suportada:
+                if resposta_turno.intencao == "bloqueada_seguranca":
+                    st.error(
+                        f"**Consulta recusada pelo validador de segurança / LGPD**\n\n"
+                        f"{resposta_turno.motivo_recusa}"
+                    )
+                else:
+                    st.warning(
+                        f"**Consulta fora do escopo metodológico do CAGED**\n\n"
+                        f"{resposta_turno.motivo_recusa}"
+                    )
+                if resposta_turno.ressalva_metodologica:
+                    st.caption(f"Nota metodológica: {resposta_turno.ressalva_metodologica}")
+                continue
+
+            df_turno = pd.DataFrame(resposta_turno.linhas, columns=resposta_turno.colunas)
+            resumo_texto = gerar_resumo_executivo_resposta(resposta_turno, df_turno)
+            st.markdown(
+                f'<div class="metra-chat-answer">{html.escape(resumo_texto)}</div>',
+                unsafe_allow_html=True,
+            )
+
+            if eh_ultima:
+                renderizar_resposta_geral(resposta_turno, caminho_str, f"chat_{idx}")
+            else:
+                with st.expander("Ver gráficos, tabela detalhada e auditoria SQL desta resposta", expanded=False):
+                    renderizar_resposta_geral(resposta_turno, caminho_str, f"chat_{idx}")
+
+    # Sugestões rápidas de continuação logo acima da caixa de chat
+    st.caption("Sugestões rápidas para continuar a conversa:")
+    sugestoes_curtas = [
+        ("Maior salário absoluto (MAX)", "Qual o maior salário absoluto?"),
+        ("Profissão que paga mais", "Qual profissão paga mais no Centro-Oeste?"),
+        ("Mediana por profissão", "Qual a mediana salarial por profissão?"),
+        ("Compare DF e GO", "Compare DF e GO"),
+    ]
+    cols_sug = st.columns(4)
+    for i, (rotulo, perg) in enumerate(sugestoes_curtas):
+        if cols_sug[i].button(rotulo, key=f"btn_chat_followup_{i}_{len(historico)}", use_container_width=True):
+            _enfileirar_pergunta_chat(perg)
+            st.rerun()
+
+
+def _render_barra_navegacao_e_atalho_chat() -> str:
+    """Renderiza navegação principal visível no topo e barra de acesso rápido ao Chat."""
+    if "visao_ativa" not in st.session_state or st.session_state["visao_ativa"] not in VISOES_NAVEGACAO:
+        st.session_state["visao_ativa"] = VISOES_NAVEGACAO[0]
+
+    visao_atual = st.session_state["visao_ativa"]
+    cols_nav = st.columns(len(VISOES_NAVEGACAO))
+    for i, nome_visao in enumerate(VISOES_NAVEGACAO):
+        tipo_btn = "primary" if nome_visao == visao_atual else "secondary"
+        if cols_nav[i].button(nome_visao, key=f"nav_topo_{i}", type=tipo_btn, use_container_width=True):
+            st.session_state["visao_ativa"] = nome_visao
+            st.rerun()
+
+    if visao_atual != VISOES_NAVEGACAO[0]:
+        st.markdown('<div class="metra-quickask-label">Pergunte diretamente ao Assistente Analítico</div>', unsafe_allow_html=True)
+        with st.form("form_quickask_topo", clear_on_submit=True, border=False):
+            c_q, c_b = st.columns([5, 1])
+            with c_q:
+                perg_rapida = st.text_input(
+                    "Pergunta rápida:",
+                    placeholder="Ex.: Qual o maior salário? · Qual profissão paga mais? · Compare DF e GO",
+                    label_visibility="collapsed",
+                )
+            with c_b:
+                if st.form_submit_button("Abrir no Chat", type="primary", use_container_width=True) and perg_rapida.strip():
+                    _enfileirar_pergunta_chat(perg_rapida.strip())
+                    st.rerun()
 
     st.write("")
-    renderizar_resposta_geral(resposta, caminho_str, "assistente_sql")
+    return st.session_state["visao_ativa"]
 
 
 # ==============================================================================
@@ -1521,19 +2136,23 @@ def main() -> None:
         )
         st.stop()
 
+    if "visao_ativa" not in st.session_state or st.session_state["visao_ativa"] not in VISOES_NAVEGACAO:
+        st.session_state["visao_ativa"] = VISOES_NAVEGACAO[0]
+    st.session_state["radio_visao_sidebar"] = st.session_state["visao_ativa"]
+
     with st.sidebar:
         st.markdown("### METRA")
         st.caption("Monitoramento e Engenharia de Dados do Trabalho · UnB/FCTE (Grupo 4)")
         st.divider()
 
-        opcao_menu = st.radio(
+        def _sincronizar_visao_sidebar() -> None:
+            st.session_state["visao_ativa"] = st.session_state["radio_visao_sidebar"]
+
+        st.radio(
             "Visualização",
-            options=[
-                "Perguntas de Gestão (P1–P5)",
-                "Busca de Ocupações (CBO 2002)",
-                "Consulta Text-to-SQL",
-            ],
-            index=0,
+            options=list(VISOES_NAVEGACAO),
+            key="radio_visao_sidebar",
+            on_change=_sincronizar_visao_sidebar,
         )
         st.divider()
 
@@ -1602,7 +2221,17 @@ def main() -> None:
         unsafe_allow_html=True,
     )
 
-    if opcao_menu == "Perguntas de Gestão (P1–P5)":
+    opcao_menu = _render_barra_navegacao_e_atalho_chat()
+
+    if opcao_menu == VISOES_NAVEGACAO[0]:
+        render_view_assistente_sql(
+            str(caminho_duckdb),
+            filtro_uf_efetivo,
+            filtro_ano_efetivo,
+            cargo_efetivo,
+            filtro_secao_efetivo,
+        )
+    elif opcao_menu == VISOES_NAVEGACAO[1]:
         render_view_painel_executivo(
             str(caminho_duckdb),
             filtro_uf_efetivo,
@@ -1610,20 +2239,12 @@ def main() -> None:
             filtro_secao_efetivo,
             cargo_efetivo,
         )
-    elif opcao_menu == "Busca de Ocupações (CBO 2002)":
+    elif opcao_menu == VISOES_NAVEGACAO[2]:
         render_view_busca_cbo(
             str(caminho_duckdb),
             indice,
             filtro_uf_efetivo,
             filtro_ano_efetivo,
-        )
-    elif opcao_menu == "Consulta Text-to-SQL":
-        render_view_assistente_sql(
-            str(caminho_duckdb),
-            filtro_uf_efetivo,
-            filtro_ano_efetivo,
-            cargo_efetivo,
-            filtro_secao_efetivo,
         )
 
 

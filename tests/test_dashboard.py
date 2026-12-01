@@ -276,6 +276,134 @@ class DashboardTest(unittest.TestCase):
         })
         self.assertEqual(set(self.st.vega_lite_chart.call_args.args[0]["categoria"]), {"Homens", "Mulheres"})
 
+    def test_consulta_semantica_renderiza_ranking_serie_e_total(self) -> None:
+        df_rank = pd.DataFrame({
+            "chave": ["U", "K"],
+            "rotulo": ["U — Organismos internacionais", "K — Atividades financeiras"],
+            "admissoes": [100, 500],
+            "desligamentos": [90, 450],
+            "saldo": [10, 50],
+            "qtd_salarios_admissao": [95, 490],
+            "salario_medio_admissao": [6800.0, 3400.0],
+            "indice_fluxos_pareados_pct": [94.7, 94.7],
+        })
+        resp_rank = SimpleNamespace(
+            titulo_intencao="Maior Salário médio de admissão por Seção CNAE (Centro-Oeste · 2023–2026)",
+            ressalva_metodologica="Média ponderada.",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "ranking",
+                "label_dimensao": "Seção CNAE",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank, resp_rank)
+        self.assertEqual(kpi.call_count, 3)
+        self.st.bar_chart.assert_called_once()
+        self.st.dataframe.assert_called_once()
+
+        self.st.reset_mock()
+        resp_serie = SimpleNamespace(
+            titulo_intencao="Evolução de Saldo líquido por Ano",
+            ressalva_metodologica="",
+            filtros_aplicados={
+                "metrica_semantica": "saldo",
+                "titulo_metrica": "Saldo líquido",
+                "formato_metrica": "inteiro",
+                "operacao_semantica": "serie",
+                "label_dimensao": "Ano",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank, resp_serie)
+        self.assertEqual(kpi.call_count, 3)
+        self.st.line_chart.assert_called_once()
+
+        self.st.reset_mock()
+        resp_total = SimpleNamespace(
+            titulo_intencao="Salário médio de admissão (DF)",
+            ressalva_metodologica="",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "total",
+                "label_dimensao": "Recorte",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank.iloc[:1].drop(columns=["chave"]), resp_total)
+        self.assertEqual(kpi.call_count, 4)
+        self.st.dataframe.assert_called_once()
+
+    def test_gerar_resumo_executivo_resposta_cobre_semantica_cbo_e_recusa(self) -> None:
+        df_rank = pd.DataFrame({
+            "chave": ["U", "K"],
+            "rotulo": ["U — Organismos internacionais", "K — Atividades financeiras"],
+            "admissoes": [100, 500],
+            "desligamentos": [90, 450],
+            "saldo": [10, 50],
+            "qtd_salarios_admissao": [95, 490],
+            "salario_medio_admissao": [6800.0, 3400.0],
+            "indice_fluxos_pareados_pct": [94.7, 94.7],
+        })
+        resp_rank = SimpleNamespace(
+            suportada=True,
+            intencao="consulta_semantica",
+            titulo_intencao="Maior Salário médio de admissão por Seção CNAE",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "ranking",
+                "direcao_semantica": "desc",
+                "label_dimensao": "Seção CNAE",
+                "dimensao_implicita": True,
+            },
+            ocupacoes_resolvidas=[],
+            motivo_recusa=None,
+        )
+        resumo_rank = dashboard.gerar_resumo_executivo_resposta(resp_rank, df_rank)
+        self.assertIn("U — Organismos internacionais", resumo_rank)
+        self.assertIn("R$ 6.800,00", resumo_rank)
+        self.assertIn("LGPD", resumo_rank)
+
+        df_cbo = pd.DataFrame({
+            "codigo_cbo": ["317110"],
+            "titulo_ocupacao": ["Programador de sistemas de informação"],
+            "admissoes": [500],
+            "desligamentos": [400],
+            "saldo": [100],
+            "salario_medio_admissao": [5200.0],
+        })
+        resp_cbo = SimpleNamespace(
+            suportada=True,
+            intencao="cbo_ocupacao",
+            titulo_intencao="Indicadores por Ocupação CBO 2002",
+            filtros_aplicados={},
+            ocupacoes_resolvidas=[{"codigo_cbo": "317110", "score": 0.955}],
+            motivo_recusa=None,
+        )
+        resumo_cbo = dashboard.gerar_resumo_executivo_resposta(resp_cbo, df_cbo)
+        self.assertIn("317110", resumo_cbo)
+        self.assertIn("95.5%", resumo_cbo)
+        self.assertIn("R$ 5.200,00", resumo_cbo)
+
+        resp_recusa = SimpleNamespace(
+            suportada=False,
+            intencao="bloqueada_seguranca",
+            titulo_intencao="Bloqueio",
+            filtros_aplicados={},
+            ocupacoes_resolvidas=[],
+            motivo_recusa="Consulta bloqueada por LGPD.",
+        )
+        self.assertEqual(
+            dashboard.gerar_resumo_executivo_resposta(resp_recusa, pd.DataFrame()),
+            "Consulta bloqueada por LGPD.",
+        )
+
 
 class KpisDashboardTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -360,6 +488,163 @@ render_p5_sociodemografico(dados_p5(), {"eixo": "sexo", "codigo_secao": "C"})
         self.assertEqual(len(app.exception), 0, str(app.exception))
         self.assertEqual(len(app.dataframe), 6)
         self.assertEqual(len(app.get("vega_lite_chart")), 10)
+
+    def test_chat_assistente_multi_turno_e_bloqueio_lgpd(self) -> None:
+        app = AppTest.from_string("""
+from types import SimpleNamespace
+from unittest.mock import patch
+from src.app import dashboard
+
+def fake_responder(caminho, pergunta, **kwargs):
+    if "cpf" in pergunta.lower():
+        return SimpleNamespace(
+            pergunta_original=pergunta,
+            suportada=False,
+            intencao="bloqueada_seguranca",
+            titulo_intencao="Bloqueio",
+            filtros_aplicados={},
+            formula_metrica="N/A",
+            ressalva_metodologica="Proteção LGPD.",
+            sql_gerado="",
+            colunas=[],
+            linhas=[],
+            ocupacoes_resolvidas=[],
+            motivo_recusa="Listagem de CPF bloqueada.",
+        )
+    return SimpleNamespace(
+        pergunta_original=pergunta,
+        suportada=True,
+        intencao="consulta_semantica",
+        titulo_intencao="Maior Salário médio de admissão por Seção CNAE",
+        filtros_aplicados={
+            "metrica_semantica": "salario_medio_admissao",
+            "titulo_metrica": "Salário médio de admissão",
+            "formato_metrica": "moeda",
+            "operacao_semantica": "ranking",
+            "direcao_semantica": "desc",
+            "label_dimensao": "Seção CNAE",
+            "dimensao_implicita": True,
+        },
+        formula_metrica="salario_medio_admissao",
+        ressalva_metodologica="Média ponderada.",
+        sql_gerado="select 1",
+        colunas=["chave", "rotulo", "admissoes", "desligamentos", "saldo", "qtd_salarios_admissao", "salario_medio_admissao", "indice_fluxos_pareados_pct"],
+        linhas=[
+            ("U", "U — Organismos internacionais", 100, 90, 10, 95, 6800.0, 94.7),
+            ("K", "K — Atividades financeiras", 500, 450, 50, 490, 3400.0, 94.7),
+        ],
+        ocupacoes_resolvidas=[],
+        motivo_recusa=None,
+    )
+
+with patch.object(dashboard, "obter_resposta_cached", side_effect=fake_responder):
+    dashboard.render_view_assistente_sql("teste.duckdb", None, None, None, None)
+""").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        # Estado inicial: boas-vindas + 8 sugestões + barra de chat nativa
+        self.assertEqual(len(app.chat_input), 1)
+        self.assertEqual(len(app.chat_message), 0)
+
+        # Turno 1: envia pergunta via chat_input
+        app.chat_input[0].set_value("Qual o maior salário?").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertEqual(len(app.chat_message), 2)
+        self.assertGreaterEqual(len(app.dataframe), 1)
+
+        # Turno 2: bloqueio LGPD no mesmo histórico (mantém 2 turnos = 4 balões)
+        app.chat_input[0].set_value("Listar CPF").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertEqual(len(app.chat_message), 4)
+        self.assertEqual(len(app.error), 1)
+
+    def test_render_distribuicao_salarial_global_e_agrupada(self) -> None:
+        from src.app.text_to_sql import RespostaTextToSQL
+
+        resp_global = RespostaTextToSQL(
+            pergunta_original="eu quero saber o maior salario, nao o maior salario medio",
+            suportada=True,
+            intencao="distribuicao_salarial",
+            titulo_intencao="Maior Salário Válido (MAX) e Distribuição Salarial (Centro-Oeste · 2023–2026)",
+            filtros_aplicados={
+                "foco_distribuicao": "maximo",
+                "agrupamento_distribuicao": None,
+                "label_dimensao": None,
+                "teto_salario_valido": 150000,
+            },
+            formula_metrica="MAX/MIN/QUANTILE_CONT",
+            ressalva_metodologica="Agregação estatística pura (LGPD).",
+            sql_gerado="select 1",
+            colunas=[
+                "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+                "salario_mediano", "salario_medio_admissao", "salario_p90",
+                "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+            ],
+            linhas=[("Distribuição no recorte", 7513595, 0.01, 1350.0, 1639.44, 2022.94, 2975.0, 3795.0, 7938.56, 150000.0, 7)],
+            ocupacoes_resolvidas=[],
+            motivo_recusa=None,
+        )
+        df_g = pd.DataFrame(resp_global.linhas, columns=resp_global.colunas)
+        resumo = dashboard.gerar_resumo_executivo_resposta(resp_global, df_g)
+        self.assertIn("R$ 150.000,00", resumo)
+        self.assertIn("R$ 7.938,56", resumo)
+        self.assertIn("R$ 1.639,44", resumo)
+        self.assertIn("LGPD", resumo)
+
+        app = AppTest.from_string("""
+import pandas as pd
+from src.app import dashboard
+from src.app.text_to_sql import RespostaTextToSQL
+
+resp_global = RespostaTextToSQL(
+    pergunta_original="eu quero saber o maior salario, nao o maior salario medio",
+    suportada=True,
+    intencao="distribuicao_salarial",
+    titulo_intencao="Maior Salário Válido (MAX) e Distribuição Salarial",
+    filtros_aplicados={"foco_distribuicao": "maximo", "teto_salario_valido": 150000},
+    formula_metrica="MAX/MIN/QUANTILE_CONT",
+    ressalva_metodologica="Agregação pura (LGPD).",
+    sql_gerado="select 1",
+    colunas=[
+        "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+        "salario_mediano", "salario_medio_admissao", "salario_p90",
+        "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+    ],
+    linhas=[("Distribuição no recorte", 1000, 100.0, 1400.0, 1800.0, 2200.0, 3500.0, 4800.0, 9500.0, 150000.0, 2)],
+    ocupacoes_resolvidas=[],
+    motivo_recusa=None,
+)
+dashboard.renderizar_resposta_geral(resp_global, "teste.duckdb", "dist_g")
+
+resp_grupo = RespostaTextToSQL(
+    pergunta_original="qual a mediana salarial por profissao?",
+    suportada=True,
+    intencao="distribuicao_salarial",
+    titulo_intencao="Mediana (P50) por Ocupação (CBO 2002)",
+    filtros_aplicados={
+        "foco_distribuicao": "mediana",
+        "agrupamento_distribuicao": "codigo_cbo",
+        "label_dimensao": "Ocupação (CBO 2002)",
+        "teto_salario_valido": 150000,
+    },
+    formula_metrica="QUANTILE_CONT",
+    ressalva_metodologica="n >= 5.",
+    sql_gerado="select 1",
+    colunas=[
+        "chave", "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+        "salario_mediano", "salario_medio_admissao", "salario_p90",
+        "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+    ],
+    linhas=[
+        ("123705", "123705 — Diretor de P&D", 27, 1280.0, 2600.0, 18354.57, 18742.52, 40479.36, 44083.53, 47589.99, 48500.0, 0),
+        ("214715", "214715 — Engenheiro de minas", 30, 3000.0, 5000.0, 17000.0, 16121.50, 22000.0, 24000.0, 24900.0, 25000.0, 0),
+    ],
+    ocupacoes_resolvidas=[],
+    motivo_recusa=None,
+)
+dashboard.renderizar_resposta_geral(resp_grupo, "teste.duckdb", "dist_cbo")
+""").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertGreaterEqual(len(app.dataframe), 2)
 
 
 if __name__ == "__main__":

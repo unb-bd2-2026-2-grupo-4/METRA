@@ -95,36 +95,78 @@
     ["T", ["servicos domesticos"]],
   ];
 
+  const TERMOS_ESCOLARIDADE_PERFIL = [
+    "escolaridade", "grau de instrucao", "nivel de ensino", "nivel escolar",
+    "ensino superior", "ensino medio", "ensino fundamental",
+    "nivel superior", "nivel medio", "nivel fundamental",
+    "superior completo", "superior incompleto",
+    "medio completo", "medio incompleto",
+    "fundamental completo", "fundamental incompleto",
+    "pos graduacao", "mestrado", "doutorado", "graduacao", "analfabeto",
+  ];
+
+  const TERMOS_RACA_PERFIL = [
+    "raca", "racas", "raca cor", "por cor", "cor ou raca", "etnia", "etnias",
+    "branco", "branca", "brancos", "brancas",
+    "preto", "preta", "pretos", "pretas",
+    "pardo", "parda", "pardos", "pardas",
+    "negro", "negra", "negros", "negras",
+    "indigena", "indigenas",
+    "amarelo", "amarela", "amarelos", "amarelas",
+  ];
+
+  const CAPITAIS_NOMEADAS = [
+    { termo: "goiania", sigla_uf: "GO", nome: "Goiânia", estadoTermos: ["goias", "estado", "go"] },
+    { termo: "cuiaba", sigla_uf: "MT", nome: "Cuiabá", estadoTermos: ["mato grosso", "estado", "mt"] },
+    { termo: "campo grande", sigla_uf: "MS", nome: "Campo Grande", estadoTermos: ["mato grosso do sul", "estado", "ms"] },
+    { termo: "brasilia", sigla_uf: "DF", nome: "Brasília", estadoTermos: [] },
+  ];
+
+  const TERMOS_MUNICIPIO = ["cidade", "cidades", "municipio", "municipios"];
+
   const GATILHOS_OCUPACAO = [
     "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes", "cbo",
-    "programador", "desenvolvedor", "engenheiro", "arquiteto", "medico", "medica",
-    "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico",
-    "psicologo", "nutricionista", "fisioterapeuta", "veterinario", "biomedico",
-    "motorista", "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro",
+    "programador", "programadora", "desenvolvedor", "desenvolvedora",
+    "engenheiro", "engenheira", "arquiteto", "arquiteta", "medico", "medica",
+    "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica",
+    "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "veterinario", "veterinaria", "biomedico", "biomedica",
+    "motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus",
+    "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro", "encanador", "marceneiro",
     "pintor", "vendedor", "vendedora", "balconista", "operador de caixa",
-    "caixa de supermercado", "telemarketing", "call center", "professor", "professora",
-    "professores", "docente", "advogado", "contador", "administrador", "gerente",
-    "diretor", "faxineiro", "auxiliar de limpeza", "vigilante", "porteiro", "cozinheiro",
-    "garcom", "trabalhador rural", "trabalhadores rurais", "rurais", "tratorista",
-    "boia fria", "agronomo", "eletricista", "mecanico", "soldador", "almoxarife",
-    "estoquista", "repositor", "auxiliar administrativo", "assistente administrativo",
-    "auxiliar de escritorio", "recepcionista", "secretaria", "acougueiro", "padeiro",
-    "motoboy", "cabeleireiro", "cuidador", "jornalista", "designer",
-    "cientista de dados", "analista de dados", "analista de sistemas",
+    "caixa de supermercado", "telemarketing", "call center", "frentista",
+    "professor", "professora", "professores", "docente", "pedagogo", "pedagoga",
+    "advogado", "advogada", "contador", "contadora", "economista", "bancario", "bancaria",
+    "administrador", "administradora", "gerente", "gerente de loja", "gerente comercial",
+    "diretor", "faxineiro", "faxineira", "auxiliar de limpeza", "vigilante", "porteiro",
+    "policial", "bombeiro", "cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista",
+    "churrasqueiro", "pizzaiolo", "trabalhador rural", "trabalhadores rurais", "rurais",
+    "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "eletricista",
+    "mecanico", "soldador", "costureiro", "costureira", "almoxarife", "estoquista", "repositor",
+    "operador de producao", "operador de empilhadeira", "entregador",
+    "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio",
+    "recepcionista", "secretaria", "acougueiro", "padeiro", "motoboy",
+    "cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "cuidador",
+    "jornalista", "designer", "corretor", "corretor de imoveis", "personal trainer", "piloto",
+    "cientista de dados", "analista de dados", "analista de sistemas", "analista de rh",
+    "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
   ];
 
   const SUGESTAO_CNAE_POR_CARGO = [
-    [["professor", "professora", "professores", "docente"], "P"],
-    [["medico", "medica", "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "psicologo", "nutricionista", "fisioterapeuta", "biomedico", "cuidador"], "Q"],
-    [["programador", "desenvolvedor", "cientista de dados", "analista de dados", "analista de sistemas", "designer", "jornalista"], "J"],
-    [["pedreiro", "servente", "carpinteiro", "pintor", "eletricista", "engenheiro", "arquiteto"], "F"],
-    [["vendedor", "vendedora", "balconista", "operador de caixa", "caixa de supermercado", "estoquista", "repositor", "acougueiro"], "G"],
-    [["motorista", "caminhoneiro", "carreteiro", "motoboy", "almoxarife"], "H"],
-    [["cozinheiro", "garcom", "padeiro"], "I"],
-    [["trabalhador rural", "trabalhadores rurais", "rurais", "tratorista", "boia fria", "agronomo", "veterinario"], "A"],
-    [["advogado", "contador"], "M"],
-    [["telemarketing", "call center", "vigilante", "porteiro", "faxineiro", "auxiliar de limpeza", "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio", "recepcionista", "secretaria"], "N"],
-    [["mecanico", "soldador"], "C"],
+    [["professor", "professora", "professores", "docente", "pedagogo", "pedagoga", "personal trainer"], "P"],
+    [["medico", "medica", "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica", "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "biomedico", "biomedica", "cuidador"], "Q"],
+    [["programador", "programadora", "desenvolvedor", "desenvolvedora", "cientista de dados", "analista de dados", "analista de sistemas", "administrador de redes", "tecnico de informatica", "suporte de ti", "designer", "jornalista"], "J"],
+    [["pedreiro", "servente", "carpinteiro", "encanador", "pintor", "eletricista", "engenheiro", "engenheira", "arquiteto", "arquiteta"], "F"],
+    [["vendedor", "vendedora", "balconista", "operador de caixa", "caixa de supermercado", "frentista", "gerente de loja", "gerente comercial", "estoquista", "repositor", "acougueiro"], "G"],
+    [["motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus", "caminhoneiro", "carreteiro", "motoboy", "entregador", "almoxarife", "operador de empilhadeira", "piloto"], "H"],
+    [["cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista", "churrasqueiro", "pizzaiolo", "padeiro"], "I"],
+    [["trabalhador rural", "trabalhadores rurais", "rurais", "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "veterinario", "veterinaria"], "A"],
+    [["bancario", "bancaria", "analista financeiro", "economista"], "K"],
+    [["corretor", "corretor de imoveis"], "L"],
+    [["advogado", "advogada", "contador", "contadora"], "M"],
+    [["telemarketing", "call center", "vigilante", "porteiro", "bombeiro", "faxineiro", "faxineira", "auxiliar de limpeza", "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio", "analista de rh", "recepcionista", "secretaria"], "N"],
+    [["policial"], "O"],
+    [["mecanico", "soldador", "marceneiro", "costureiro", "costureira", "operador de producao"], "C"],
+    [["cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista"], "S"],
   ];
 
   function normalizarTexto(texto) {
@@ -181,6 +223,11 @@
     return { ano: Number(anoStr), mes: Number(mesStr) };
   }
 
+  // Setores e geografia são mensais (competencia); perfis são anuais (ano) desde o contrato v2.
+  function anoDoRegistro(r) {
+    return typeof r.ano === "number" ? r.ano : parseCompetencia(r.competencia).ano;
+  }
+
   function subtrairMesesCompetencia(comp, meses) {
     const { ano, mes } = parseCompetencia(comp);
     const total = ano * 12 + (mes - 1) - meses;
@@ -189,32 +236,51 @@
     return `${String(novoAno).padStart(4, "0")}-${String(novoMes).padStart(2, "0")}-01`;
   }
 
+  function detectarCapitalNomeada(norm) {
+    for (const cap of CAPITAIS_NOMEADAS) {
+      if (contemTermo(norm, [cap.termo]) && !contemTermo(norm, cap.estadoTermos)) {
+        return cap;
+      }
+    }
+    return null;
+  }
+
   function extrairFiltros(pergunta) {
     const norm = normalizarTexto(pergunta);
     const filtros = {};
 
-    if (contemTermo(norm, ["distrito federal", "brasilia", "df"])) {
-      filtros.sigla_uf = "DF";
-    } else if (contemTermo(norm, ["goias", "goiania", "go"])) {
-      filtros.sigla_uf = "GO";
-    } else if (contemTermo(norm, ["mato grosso do sul", "campo grande", "ms"])) {
-      filtros.sigla_uf = "MS";
-    } else if (contemTermo(norm, ["mato grosso", "cuiaba", "mt"])) {
-      filtros.sigla_uf = "MT";
+    const ufsEncontradas = [];
+    if (contemTermo(norm, ["distrito federal", "brasilia", "df"])) ufsEncontradas.push("DF");
+    if (contemTermo(norm, ["goias", "goiania", "go"])) ufsEncontradas.push("GO");
+    const temMs = contemTermo(norm, ["mato grosso do sul", "campo grande", "ms"]);
+    if (temMs) ufsEncontradas.push("MS");
+    const normSemMs = norm.replace(/\bmato grosso do sul\b/g, " ");
+    if (contemTermo(normSemMs, ["mato grosso", "cuiaba", "mt"])) ufsEncontradas.push("MT");
+
+    if (ufsEncontradas.length === 1) {
+      filtros.sigla_uf = ufsEncontradas[0];
+    } else if (ufsEncontradas.length > 1) {
+      filtros.ufs = ufsEncontradas;
     }
 
     const anos = Array.from(norm.matchAll(/\b(202[3-6])\b/g), (m) => Number(m[1]));
-    const anosUnicos = Array.from(new Set(anos));
+    const anosUnicos = Array.from(new Set(anos)).sort((a, b) => a - b);
     if (anosUnicos.length === 1) {
       filtros.ano = anosUnicos[0];
+    } else if (anosUnicos.length > 1) {
+      filtros.anos = anosUnicos;
     }
 
+    const ehEscolaridadePerfil = contemTermo(norm, TERMOS_ESCOLARIDADE_PERFIL);
     const matchSecao = norm.match(/\b(?:secao|cnae)\s+([a-uz])\b/);
     if (matchSecao && SECOES_CNAE[matchSecao[1].toUpperCase()]) {
       filtros.codigo_secao = matchSecao[1].toUpperCase();
     } else {
       for (const [codigo, termos] of TERMOS_SETORIAIS) {
-        if (contemTermo(norm, termos)) {
+        const termosEfetivos = (codigo === "P" && ehEscolaridadePerfil)
+          ? termos.filter((t) => t !== "ensino")
+          : termos;
+        if (contemTermo(norm, termosEfetivos)) {
           filtros.codigo_secao = codigo;
           break;
         }
@@ -223,22 +289,14 @@
 
     if (contemTermo(norm, ["sexo", "genero", "homem", "mulher", "homens", "mulheres", "feminino", "masculino"])) {
       filtros.eixo = "sexo";
-    } else if (
-      contemTermo(norm, [
-        "raca", "racas", "raca cor", "por cor", "cor ou raca",
-        "branca", "preta", "parda", "indigena", "amarela", "negros", "negras", "pardos", "pardas",
-      ])
-    ) {
+    } else if (contemTermo(norm, TERMOS_RACA_PERFIL)) {
       filtros.eixo = "raca_cor";
     } else if (
-      contemTermo(norm, [
-        "escolaridade", "instrucao", "ensino", "superior", "fundamental",
-        "ensino medio", "medio completo", "medio incompleto", "pos graduacao",
-        "mestrado", "doutorado", "analfabeto", "estudo", "graduacao", "superior completo",
-      ])
+      ehEscolaridadePerfil ||
+      contemTermo(norm, ["instrucao", "ensino", "superior", "fundamental", "estudo", "estudos"])
     ) {
       filtros.eixo = "escolaridade";
-    } else if (contemTermo(norm, ["idade", "faixa etaria", "etaria", "jovens", "idosos", "anos de idade"])) {
+    } else if (contemTermo(norm, ["idade", "idades", "faixa etaria", "faixas etarias", "etaria", "jovens", "idosos", "anos de idade"])) {
       filtros.eixo = "faixa_etaria";
     }
 
@@ -382,7 +440,7 @@
     return null;
   }
 
-  function classificarIntencao(pergunta) {
+  function classificarIntencao(pergunta, dados = null) {
     const norm = normalizarTexto(pergunta);
     if (!norm) return "nao_suportada";
 
@@ -402,34 +460,38 @@
       return "p2_sazonalidade";
     }
 
-    if (
-      contemTermo(norm, [
-        "rotatividade", "turnover", "fluxos pareados", "equilibrio dos fluxos",
-        "correlacao", "pearson", "praticam salarios", "salarios mais baixos",
-      ])
-    ) {
+    // Relação entre rotatividade e salário: a P4.
+    if (contemTermo(norm, ["correlacao", "pearson", "praticam salarios", "praticam salarios medios", "relacao entre"])) {
       return "p4_fluxos_salarios";
     }
 
     if (
       contemTermo(norm, [
-        "idade", "sociodemografico", "demografico", "perfil", "genero", "sexo",
-        "raca", "racas", "raca cor", "por cor", "cor ou raca",
-        "escolaridade", "grau de instrucao", "faixa etaria",
+        "idade", "idades", "sociodemografico", "demografico", "perfil", "genero", "sexo",
+        "faixa etaria", "faixas etarias", "etaria", "jovens", "idosos",
         "mulheres", "homens", "homem", "mulher", "masculino", "feminino",
-        "negras", "negros", "pardas", "pardos", "branca", "preta", "indigena", "indigenas",
-        "mestrado", "doutorado", "ensino medio", "superior completo",
+        ...TERMOS_RACA_PERFIL,
+        ...TERMOS_ESCOLARIDADE_PERFIL,
       ])
     ) {
       return "p5_perfil_remuneracao";
     }
 
-    if (
-      contemTermo(norm, [
-        "setor", "setores", "cnae", "secao", "ultimos 12 meses",
-        "mais contratou", "mais demitiu", "ranking de admissoes",
-      ])
-    ) {
+    // Janela de 12 meses e ranking duplo de admissões: a P1.
+    if (contemTermo(norm, ["ultimos 12 meses", "ranking de admissoes"])) {
+      return "p1_setores_df";
+    }
+
+    // Qualquer outra pergunta com métrica e operação do vocabulário semântico.
+    if (dados && planejarConsulta(dados, pergunta)) {
+      return "consulta_semantica";
+    }
+
+    if (contemTermo(norm, ["rotatividade", "turnover", "fluxos pareados", "equilibrio dos fluxos", "salarios mais baixos"])) {
+      return "p4_fluxos_salarios";
+    }
+
+    if (contemTermo(norm, ["setor", "setores", "cnae", "secao", "mais contratou", "mais demitiu"])) {
       return "p1_setores_df";
     }
 
@@ -488,8 +550,11 @@
   function filtrarLinhasBase(linhas, filtros) {
     return linhas.filter((r) => {
       if (filtros.sigla_uf && r.sigla_uf !== filtros.sigla_uf) return false;
-      if (filtros.ano && parseCompetencia(r.competencia).ano !== Number(filtros.ano)) return false;
+      if (Array.isArray(filtros.ufs) && filtros.ufs.length && !filtros.ufs.includes(r.sigla_uf)) return false;
+      if (filtros.ano && anoDoRegistro(r) !== Number(filtros.ano)) return false;
+      if (Array.isArray(filtros.anos) && filtros.anos.length && !filtros.anos.includes(anoDoRegistro(r))) return false;
       if (filtros.codigo_secao && r.codigo_secao !== filtros.codigo_secao) return false;
+      if (typeof filtros.is_capital === "boolean" && typeof r.is_capital === "boolean" && r.is_capital !== filtros.is_capital) return false;
       return true;
     });
   }
@@ -889,6 +954,365 @@
     };
   }
 
+  // ==========================================================================
+  // Consulta semântica genérica: pergunta -> métrica + operação + dimensão + filtros.
+  // O vocabulário (sinônimos de métricas e dimensões) vem da camada semântica, publicado
+  // em metra.json; aqui fica só a gramática das operações.
+  // ==========================================================================
+
+  const NUMEROS_POR_EXTENSO = { dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10 };
+  const LIMITE_PADRAO_TABELA = 5;
+  // Prioridade quando a pergunta cita mais de uma dimensão ou nenhuma.
+  const ORDEM_DIMENSOES_PADRAO = ["codigo_secao", "sigla_uf", "competencia"];
+  // Preferência de coleção: a geografia tem menos supressão; perfis só para eixos demográficos.
+  const ORDEM_COLECOES = ["geografia", "setores", "perfis"];
+
+  function vocabularioSemantico(dados) {
+    if (!dados || !dados.dimensoes || !dados.metricas) return null;
+    const metricas = Object.entries(dados.metricas)
+      .filter(([, m]) => Array.isArray(m.sinonimos) && m.sinonimos.length)
+      .map(([nome, m]) => ({ nome, ...m, termos: m.sinonimos.map(normalizarTexto) }));
+    const dimensoes = Object.values(dados.dimensoes)
+      .map((d) => ({ ...d, termos: d.sinonimos.map(normalizarTexto) }));
+    return metricas.length ? { metricas, dimensoes } : null;
+  }
+
+  const PRIORIDADE_METRICA = [
+    "indice_fluxos_pareados_pct",
+    "salario_medio_admissao",
+    "saldo",
+    "desligamentos",
+    "admissoes",
+  ];
+
+  function detectarOperacao(norm) {
+    const matchTop = norm.match(/\btop\s*(\d{1,2})\b/) ||
+      norm.match(/\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+(?:maiores|menores|primeir[oa]s|ultim[oa]s|setores|secoes|estados|ufs|meses|anos|categorias)\b/);
+    const limite = matchTop ? (NUMEROS_POR_EXTENSO[matchTop[1]] || Number(matchTop[1])) : null;
+    if (/\b(evolucao|evoluiu|evoluiram|evoluindo|ao longo|tendencia|historico|serie|subiu|caiu|aumentou|diminuiu|melhorou|piorou|variacao|variou|mudou)\b/.test(norm)) {
+      const tendenciaAnual = /\b(subiu|caiu|aumentou|diminuiu|melhorou|piorou|evoluiram)\b/.test(norm) && !/\b(mes|meses|mensal)\b/.test(norm);
+      return { tipo: "serie", tendenciaAnual };
+    }
+    const menor = /\b(menor|menores|minimo|minima|minimos|minimas|mais baix[oa]s?|pior|piores|menos)\b/.test(norm);
+    const maior = /\b(maior|maiores|maximo|maxima|maximos|maximas|mais alt[oa]s?|melhor|melhores|lider|lidera|lideram|recorde|pico|topo|top|mais|primeir[oa]s)\b/.test(norm);
+    if (menor || maior || limite) return { tipo: "ranking", direcao: menor ? "asc" : "desc", limite };
+    if (/\b(ranking|rank|ordene|ordenar|ordenad[oa]s?|classificacao|compare|comparar|comparacao|comparativo|versus|vs|por)\b/.test(norm)) {
+      const comparar = /\b(compare|comparar|comparacao|comparativo|versus|vs)\b/.test(norm);
+      return { tipo: "ranking", direcao: "desc", limite: null, completo: true, comparar };
+    }
+    if (/\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir|panorama|resumo|visao geral|situacao|cenario|como esta)\b/.test(norm)) {
+      return { tipo: "total" };
+    }
+    return null;
+  }
+
+  function planejarConsulta(dados, pergunta, filtros = extrairFiltros(pergunta)) {
+    const vocab = vocabularioSemantico(dados);
+    if (!vocab) return null;
+    const norm = normalizarTexto(pergunta);
+    let operacao = detectarOperacao(norm);
+    const anosComparados = Array.isArray(filtros.anos) && filtros.anos.length >= 2 ? filtros.anos : null;
+    const ufsComparadas = Array.isArray(filtros.ufs) && filtros.ufs.length >= 2 ? filtros.ufs : null;
+
+    const metricas = vocab.metricas.filter((m) => contemTermo(norm, m.termos));
+    const nomes = metricas.map((m) => m.nome);
+    // Admissões e desligamentos juntos são o ranking duplo da P1 (ou a série da P2).
+    if (nomes.includes("admissoes") && nomes.includes("desligamentos")) return null;
+
+    const filtradas = new Set(["sigla_uf", "codigo_secao", "ano"].filter((d) => filtros[d]));
+    const citadas = vocab.dimensoes.filter((d) => contemTermo(norm, d.termos) && !filtradas.has(d.nome));
+    const pediuMunicipio = contemTermo(norm, TERMOS_MUNICIPIO);
+    const capitalNomeada = detectarCapitalNomeada(norm);
+    const pediuPanorama = contemTermo(norm, ["panorama", "resumo", "visao geral", "situacao", "cenario", "como esta", "mercado de trabalho"]);
+
+    if (!operacao && ufsComparadas) {
+      operacao = { tipo: "ranking", direcao: "desc", limite: null, completo: true, comparar: true };
+    } else if (!operacao && anosComparados) {
+      operacao = { tipo: "serie", completo: true, comparativoAnos: true };
+    } else if (!operacao && metricas.length && (filtradas.size > 0 || capitalNomeada)) {
+      // Consultas estilo busca direta ("salário médio Brasília", "saldo 2024", "demissões Goiás")
+      operacao = { tipo: "total" };
+    }
+    if (!operacao) return null;
+
+    let comparativoMultiMetrica = false;
+    let metrica;
+    if (metricas.length) {
+      metricas.sort((a, b) => PRIORIDADE_METRICA.indexOf(a.nome) - PRIORIDADE_METRICA.indexOf(b.nome));
+      metrica = metricas[0];
+    } else if (
+      ufsComparadas ||
+      anosComparados ||
+      ((operacao.comparar || operacao.tipo === "ranking") && citadas.length) ||
+      (operacao.tipo === "total" && pediuPanorama)
+    ) {
+      metrica = vocab.metricas.find((m) => m.nome === "saldo") || vocab.metricas[0];
+      comparativoMultiMetrica = true;
+    } else if (operacao.tipo === "serie" && contemTermo(norm, ["emprego", "empregos"])) {
+      metrica = vocab.metricas.find((m) => m.nome === "saldo") || vocab.metricas[0];
+    } else {
+      return null;
+    }
+
+    let dimensao = null;
+    let municipioIndisponivel = false;
+    if (ufsComparadas) {
+      operacao = { ...operacao, tipo: "ranking", completo: true, comparar: true, comparativoUfs: true };
+      dimensao = vocab.dimensoes.find((d) => d.nome === "sigla_uf");
+    } else if (anosComparados) {
+      operacao = { ...operacao, tipo: "serie", completo: true, comparativoAnos: true };
+      dimensao = vocab.dimensoes.find((d) => d.nome === "ano");
+    } else if (operacao.tipo === "serie") {
+      const usaAno = citadas.some((c) => c.nome === "ano") || (operacao.tendenciaAnual && !filtros.ano);
+      dimensao = vocab.dimensoes.find((d) => d.nome === (usaAno ? "ano" : "competencia"));
+    } else if (operacao.tipo === "ranking") {
+      if (pediuMunicipio && !capitalNomeada && !citadas.length) {
+        dimensao = vocab.dimensoes.find((d) => d.nome === "sigla_uf");
+        municipioIndisponivel = true;
+      } else {
+        dimensao = citadas.find((d) => d.eixo) || citadas[0] ||
+          vocab.dimensoes.find((d) => d.nome === ORDEM_DIMENSOES_PADRAO.find((n) => !filtradas.has(n)));
+      }
+    }
+    if (operacao.tipo !== "total" && !dimensao) return null;
+    // "Saldo por mês" ou "média salarial por ano" sem superlativo é uma série no tempo, não um ranking.
+    if (operacao.completo && !operacao.comparativoAnos && !operacao.comparativoUfs && dimensao && ["competencia", "ano"].includes(dimensao.nome)) {
+      operacao = { ...operacao, tipo: "serie" };
+    }
+
+    const precisa = new Set([dimensao?.nome, ...filtradas].filter(Boolean));
+    precisa.delete("ano"); // o ano sai da competência, presente em todas as coleções
+    const colecao = ORDEM_COLECOES.find((c) => [...precisa].every((n) => {
+      const d = vocab.dimensoes.find((x) => x.nome === n);
+      return d && d.colecoes.includes(c);
+    }));
+    if (!colecao) return null;
+
+    const filtrosPlano = Object.fromEntries([...filtradas].map((d) => [d, filtros[d]]));
+    if (anosComparados) filtrosPlano.anos = anosComparados;
+    if (ufsComparadas) filtrosPlano.ufs = ufsComparadas;
+
+    let avisoCapitalSetorial = null;
+    let capitalAplicada = null;
+    if (capitalNomeada && !ufsComparadas && dimensao?.nome !== "is_capital" && !contemTermo(norm, ["interior"])) {
+      const dimCap = vocab.dimensoes.find((d) => d.nome === "is_capital");
+      if (dimCap && dimCap.colecoes.includes(colecao)) {
+        filtrosPlano.is_capital = true;
+        capitalAplicada = capitalNomeada.nome;
+      } else {
+        avisoCapitalSetorial = capitalNomeada.nome;
+      }
+    }
+
+    const pediuExtremoOuDistribuicao =
+      /\b(nao\s+(?:quero\s+(?:saber\s+)?)?(?:o\s+|a\s+)?(?:maior\s+|menor\s+)?(?:salario\s+)?medi[oa]|sem\s+(?:ser\s+)?(?:o\s+|a\s+)?(?:salario\s+)?medi[oa]|absolut[oa]|registrad[oa]|mediana|percentil|percentis|p90|p95|p99|teto\s+salarial|piso\s+salarial|extremos?\s+salaria(?:l|is))\b/.test(norm);
+
+    return {
+      metrica,
+      operacao,
+      dimensao,
+      dimensaoImplicita: operacao.tipo === "ranking" && !citadas.length && !municipioIndisponivel && !ufsComparadas,
+      municipioIndisponivel,
+      comparativoMultiMetrica,
+      capitalAplicada,
+      avisoCapitalSetorial,
+      pediuExtremoOuDistribuicao,
+      colecao,
+      filtros: filtrosPlano,
+    };
+  }
+
+  function chaveERotulo(dimensao, r) {
+    switch (dimensao?.nome) {
+      case "codigo_secao": return [r.codigo_secao, `${r.codigo_secao} — ${SECOES_CNAE[r.codigo_secao] || r.codigo_secao}`];
+      case "sigla_uf": return [r.sigla_uf, r.sigla_uf];
+      case "is_capital": return [String(r.is_capital), r.is_capital ? "Capitais" : "Interior"];
+      case "competencia": return [r.competencia, r.competencia.slice(0, 7)];
+      case "ano": { const ano = String(anoDoRegistro(r)); return [ano, ano]; }
+      default:
+        if (dimensao?.eixo) return [String(r.codigo_categoria), r.categoria];
+        return ["total", "Total"];
+    }
+  }
+
+  function executarConsulta(dados, plano) {
+    const { metrica, operacao, dimensao, colecao, filtros } = plano;
+    const linhasBase = filtrarLinhasBase(dados[colecao] || [], filtros).filter((r) => {
+      if (dimensao?.eixo && r.eixo !== dimensao.eixo) return false;
+      // Na coleção de perfis, cada movimentação aparece uma vez por eixo: sem eixo, usa um só.
+      if (!dimensao?.eixo && colecao === "perfis" && r.eixo !== "sexo") return false;
+      // Seção não identificada fica fora dos rankings por seção, como na P1.
+      if (dimensao?.nome === "codigo_secao" && r.codigo_secao === "Z") return false;
+      return true;
+    });
+
+    const grupos = new Map();
+    for (const r of linhasBase) {
+      const [chave, rotulo] = chaveERotulo(dimensao, r);
+      if (!grupos.has(chave)) grupos.set(chave, { chave, rotulo, registros: [] });
+      grupos.get(chave).registros.push(r);
+    }
+    let linhas = [...grupos.values()]
+      .map((g) => ({ chave: g.chave, rotulo: g.rotulo, ...agregarRegistros(g.registros) }))
+      .filter((l) => l[metrica.nome] !== null && l[metrica.nome] !== undefined && Number.isFinite(l[metrica.nome]));
+
+    if (operacao.tipo === "serie") {
+      linhas.sort((a, b) => a.chave.localeCompare(b.chave));
+    } else {
+      const sinal = operacao.direcao === "asc" ? 1 : -1;
+      linhas.sort((a, b) => sinal * (a[metrica.nome] - b[metrica.nome]) || a.rotulo.localeCompare(b.rotulo));
+    }
+    const totalGrupos = linhas.length;
+    if (operacao.tipo === "ranking" && !operacao.completo) {
+      linhas = linhas.slice(0, operacao.limite || LIMITE_PADRAO_TABELA);
+    }
+    return { linhas, totalGrupos, registrosConsultados: linhasBase.length };
+  }
+
+  function formatarMetrica(metrica, valor) {
+    if (metrica.formato === "moeda") return moedaSimples(valor);
+    if (metrica.formato === "percentual") {
+      return Number.isFinite(valor) ? `${valor.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%` : "—";
+    }
+    return inteiroSimples(valor, metrica.nome === "saldo");
+  }
+
+  function responderConsultaSemantica(dados, texto, plano) {
+    const { metrica, operacao, dimensao, colecao, filtros } = plano;
+    const r = executarConsulta(dados, plano);
+    const localRecorte = plano.capitalAplicada
+      ? `${plano.capitalAplicada} (${filtros.sigla_uf})`
+      : (Array.isArray(filtros.ufs) && filtros.ufs.length
+        ? filtros.ufs.join(" vs. ")
+        : (filtros.sigla_uf || "Centro-Oeste"));
+    const periodoRecorte = filtros.ano
+      ? `ano ${filtros.ano}`
+      : (Array.isArray(filtros.anos) && filtros.anos.length ? `anos ${filtros.anos.join(" e ")}` : "2023–2026");
+    const recorte = [
+      localRecorte,
+      periodoRecorte,
+      filtros.codigo_secao ? `seção ${filtros.codigo_secao}` : null,
+    ].filter(Boolean).join(" · ");
+    const valor = (l) => formatarMetrica(metrica, l[metrica.nome]);
+    const comN = (l) => (metrica.formato === "moeda" ? ` (n = ${inteiroSimples(l.qtd_salarios_admissao)} salários)` : "");
+    // Siglas como UF e CNAE ficam em maiúsculas; o resto do rótulo vai para minúscula inicial.
+    const minuscula = (s) => s.replace(/^\p{Lu}(?!\p{Lu})/u, (c) => c.toLowerCase());
+    const porDimensao = dimensao ? ` por ${minuscula(dimensao.label)}` : "";
+    const nomeMetrica = minuscula(metrica.label);
+
+    let titulo;
+    let resumo;
+    if (!r.linhas.length) {
+      titulo = `${metrica.label}${porDimensao} (${recorte})`;
+      resumo = `Nenhum grupo publicado com ${nomeMetrica} no recorte ${recorte} (grupos com menos de 5 movimentações ou 5 salários são omitidos).`;
+    } else if (operacao.tipo === "total") {
+      if (plano.comparativoMultiMetrica) {
+        const l = r.linhas[0];
+        titulo = `Panorama do mercado de trabalho (${recorte})`;
+        resumo = `No recorte ${recorte}, foram publicadas ${inteiroSimples(l.admissoes)} admissões, ` +
+          `${inteiroSimples(l.desligamentos)} desligamentos, saldo líquido de ${inteiroSimples(l.saldo, true)} ` +
+          `e salário médio de admissão de ${moedaSimples(l.salario_medio_admissao)} (n = ${inteiroSimples(l.qtd_salarios_admissao)} salários).`;
+      } else {
+        titulo = `${metrica.label} (${recorte})`;
+        resumo = `${metrica.label} no recorte ${recorte}: ${valor(r.linhas[0])}${comN(r.linhas[0])}.`;
+      }
+    } else if (operacao.comparativoAnos && r.linhas.length >= 2) {
+      const ini = r.linhas[0];
+      const fim = r.linhas[r.linhas.length - 1];
+      const delta = fim[metrica.nome] - ini[metrica.nome];
+      const deltaFmt = metrica.formato === "moeda"
+        ? `${delta >= 0 ? "+" : "-"}${moedaSimples(Math.abs(delta))}`
+        : formatarMetrica({ ...metrica, nome: "saldo" }, delta);
+      titulo = `Comparação de ${nomeMetrica}${porDimensao} (${recorte})`;
+      resumo = `${metrica.label} no recorte ${recorte}: ${r.linhas.map((l) => `${l.rotulo} (${valor(l)})`).join(" vs. ")} — variação entre ${ini.rotulo} e ${fim.rotulo}: ${deltaFmt}.`;
+    } else if (operacao.tipo === "serie") {
+      const extremo = (sinal) => [...r.linhas].sort((a, b) => sinal * (a[metrica.nome] - b[metrica.nome]))[0];
+      const pico = extremo(-1);
+      const vale = extremo(1);
+      titulo = `Evolução de ${nomeMetrica}${porDimensao} (${recorte})`;
+      resumo = `${metrica.label}${porDimensao} no recorte ${recorte}, de ${r.linhas[0].rotulo} a ${r.linhas[r.linhas.length - 1].rotulo}: ` +
+        `máximo em ${pico.rotulo} (${valor(pico)}) e mínimo em ${vale.rotulo} (${valor(vale)}).`;
+    } else if (plano.comparativoMultiMetrica) {
+      const [primeiro, ...demais] = r.linhas;
+      const direcaoAsc = operacao.direcao === "asc";
+      titulo = `${operacao.comparar || operacao.comparativoUfs ? "Comparação" : (direcaoAsc ? "Menor desempenho" : "Ranking")}${porDimensao} (${recorte})`;
+      const papel = direcaoAsc ? "menor saldo líquido" : "maior saldo líquido";
+      resumo = `${operacao.comparar || operacao.comparativoUfs ? "Comparação" : "Classificação"}${porDimensao} no recorte ${recorte}: ${papel} em ${primeiro.rotulo} (${inteiroSimples(primeiro.saldo, true)}, salário médio ${moedaSimples(primeiro.salario_medio_admissao)})` +
+        (demais.length ? `; em seguida: ${demais.slice(0, 3).map((l) => `${l.rotulo} (${inteiroSimples(l.saldo, true)}, ${moedaSimples(l.salario_medio_admissao)})`).join("; ")}.` : ".");
+    } else {
+      // Contagens pedem "mais/menos"; médias, índices e saldo, "maior/menor".
+      const contagem = ["admissoes", "desligamentos"].includes(metrica.nome);
+      const adjetivo = operacao.direcao === "asc" ? (contagem ? "Menos" : "Menor") : (contagem ? "Mais" : "Maior");
+      const [primeiro, ...demais] = r.linhas;
+      titulo = `${operacao.completo ? "Ranking de" : adjetivo} ${nomeMetrica}${porDimensao} (${recorte})`;
+      resumo = `${adjetivo} ${nomeMetrica}${porDimensao} no recorte ${recorte}: ${primeiro.rotulo}, com ${valor(primeiro)}${comN(primeiro)}.`;
+      if (demais.length) {
+        resumo += ` Em seguida: ${demais.slice(0, 2).map((l) => `${l.rotulo} (${valor(l)})`).join("; ")}.`;
+      }
+      if (plano.dimensaoImplicita) {
+        resumo += ` A pergunta não indicou o recorte do ranking; foi usado ${minuscula(dimensao.label)}.`;
+      }
+    }
+    if (plano.municipioIndisponivel) {
+      resumo += " O canal público não detalha municípios individuais (supressão LGPD k >= 5); o ranking abaixo agrupa por UF (com recorte Capital × Interior disponível em P3).";
+    }
+    if (plano.avisoCapitalSetorial) {
+      resumo += ` Nota: a coleção setorial (CNAE) é agregada por UF, portanto os valores por setor refletem o estado de ${filtros.sigla_uf} (não apenas ${plano.avisoCapitalSetorial}).`;
+    }
+    if (metrica.nome === "salario_medio_admissao" && (plano.pediuExtremoOuDistribuicao || (operacao.tipo === "ranking" && plano.dimensaoImplicita))) {
+      resumo += " O salário individual máximo ou mínimo não é publicado: o canal público só divulga médias de grupos " +
+        "com pelo menos 5 salários válidos (LGPD), e salários isolados extremos costumam ser erros de registro.";
+      if (plano.pediuExtremoOuDistribuicao) {
+        resumo += " Para consultar o máximo válido agregado (MAX até o teto de saneamento Silver de R$ 150.000,00), " +
+          "percentis (P90/P95/P99) e mediana (P50), utilize o Chat Analítico interno no Streamlit (`docker compose --profile painel up`).";
+      }
+    }
+
+    const colunas = plano.comparativoMultiMetrica
+      ? [
+          ...(dimensao ? [{ key: "rotulo", label: dimensao.label }] : []),
+          { key: "admissoes", label: dados.metricas.admissoes?.label || "Admissões", formato: "inteiro", num: true },
+          { key: "desligamentos", label: dados.metricas.desligamentos?.label || "Desligamentos", formato: "inteiro", num: true },
+          { key: "saldo", label: dados.metricas.saldo?.label || "Saldo líquido", formato: "inteiro", num: true },
+          { key: "salario_medio_admissao", label: dados.metricas.salario_medio_admissao?.label || "Salário médio", formato: "moeda", num: true },
+          { key: "qtd_salarios_admissao", label: dados.metricas.qtd_salarios_admissao?.label || "Salários válidos", formato: "inteiro", num: true },
+        ]
+      : [
+          ...(dimensao ? [{ key: "rotulo", label: dimensao.label }] : []),
+          { key: metrica.nome, label: metrica.label, formato: metrica.formato, num: true },
+          ...(metrica.nome !== "admissoes" ? [{ key: "admissoes", label: dados.metricas.admissoes?.label || "Admissões", formato: "inteiro", num: true }] : []),
+          ...(metrica.formato === "moeda" ? [{ key: "qtd_salarios_admissao", label: dados.metricas.qtd_salarios_admissao?.label || "Salários válidos", formato: "inteiro", num: true }] : []),
+        ];
+
+    return {
+      perguntaOriginal: texto,
+      suportada: true,
+      intencao: "consulta_semantica",
+      tituloIntencao: titulo,
+      colecao,
+      filtros,
+      dadosAnalise: {
+        metrica: metrica.nome,
+        operacao,
+        dimensao: dimensao?.nome || null,
+        colunas,
+        linhas: r.linhas,
+        totalGrupos: r.totalGrupos,
+      },
+      resumoExecutivo: resumo,
+      auditoria: {
+        metricas: plano.comparativoMultiMetrica
+          ? ["admissoes", "desligamentos", "saldo", "salario_medio_admissao", "qtd_salarios_admissao"]
+          : [...new Set([metrica.nome, "admissoes", ...(metrica.formato === "moeda" ? ["qtd_salarios_admissao"] : [])])],
+        metodo:
+          `Identifica pela camada semântica a métrica "${metrica.label}"${dimensao ? ` e a dimensão "${dimensao.label}"` : ""}, ` +
+          `agrega os grupos publicados da coleção ${colecao} no recorte e recompõe as médias ponderadas pela quantidade de salários divulgados` +
+          `${operacao.tipo === "ranking" ? `; ordena ${operacao.direcao === "asc" ? "do menor para o maior" : "do maior para o menor"} (${r.totalGrupos} grupos)` : ""}.`,
+        ressalva: `${metrica.ressalva || ""} ${dados.recorte?.ressalva || ""}`.trim(),
+      },
+    };
+  }
+
   function moedaSimples(v) {
     if (v === null || v === undefined || !Number.isFinite(v)) return "não divulgado";
     return `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -926,7 +1350,7 @@
       };
     }
 
-    const intencao = classificarIntencao(texto);
+    const intencao = classificarIntencao(texto, dados);
     const extraidos = extrairFiltros(texto);
     const filtros = {
       ...extraidos,
@@ -935,6 +1359,11 @@
       ...(overrides.codigo_secao && !extraidos.codigo_secao ? { codigo_secao: overrides.codigo_secao } : {}),
       ...(overrides.eixo && !extraidos.eixo ? { eixo: overrides.eixo } : {}),
     };
+
+    if (intencao === "consulta_semantica") {
+      const plano = planejarConsulta(dados, texto, filtros);
+      if (plano) return responderConsultaSemantica(dados, texto, plano);
+    }
 
     const recorteDesc = [
       filtros.sigla_uf || "Centro-Oeste",
@@ -1078,27 +1507,85 @@
     }
 
     if (intencao === "p5_perfil_remuneracao") {
-      const r = calcularP5(dados, filtros);
+      const capNomeada = detectarCapitalNomeada(normalizarTexto(texto));
+      const filtrosP5 = {
+        ...filtros,
+        ...(capNomeada && !contemTermo(normalizarTexto(texto), ["interior"]) ? { is_capital: true } : {}),
+      };
+      const r = calcularP5(dados, filtrosP5);
+      const recorteP5 = [
+        capNomeada && filtrosP5.is_capital ? `${capNomeada.nome} (${filtrosP5.sigla_uf})` : (filtrosP5.sigla_uf || "Centro-Oeste"),
+        filtrosP5.ano ? `Ano ${filtrosP5.ano}` : (Array.isArray(filtrosP5.anos) ? `Anos ${filtrosP5.anos.join(" e ")}` : "2023–2026"),
+        filtrosP5.codigo_secao ? `Seção ${filtrosP5.codigo_secao}` : null,
+      ].filter(Boolean).join(" · ");
+      const normPerg = normalizarTexto(texto);
+      const ehCategoriaDeclarada = (l) => !/(n[aã]o informad|n[aã]o identificad)/i.test(l.categoria);
       let resumoExecutivo;
       if (r.resumoSexo) {
         const s = r.resumoSexo;
         resumoExecutivo =
-          `No recorte ${recorteDesc} (${r.rotuloEixo}), homens tiveram salário médio publicado de ${moedaSimples(s.homem.salario_medio_admissao)} ` +
+          `No recorte ${recorteP5} (${r.rotuloEixo}), homens tiveram salário médio publicado de ${moedaSimples(s.homem.salario_medio_admissao)} ` +
           `e mulheres de ${moedaSimples(s.mulher.salario_medio_admissao)} (diferença Homem − Mulher: ${moedaSimples(s.diferenca_reais)}, ` +
           `${s.variacao_pct >= 0 ? "+" : ""}${s.variacao_pct.toFixed(1)}%).`;
       } else {
         const ord = [...r.linhas].filter((l) => l.salario_medio_admissao !== null).sort((a, b) => b.salario_medio_admissao - a.salario_medio_admissao);
-        resumoExecutivo = ord.length
-          ? `No eixo ${r.rotuloEixo} (${recorteDesc}), o maior salário médio publicado foi em "${ord[0].categoria}" (${moedaSimples(ord[0].salario_medio_admissao)}) e o menor em "${ord[ord.length - 1].categoria}" (${moedaSimples(ord[ord.length - 1].salario_medio_admissao)}).`
-          : `Nenhuma categoria salarial publicada para ${r.rotuloEixo} em ${recorteDesc} (grupos ou salários < 5 omitidos).`;
+        const declaradas = ord.filter(ehCategoriaDeclarada);
+        const baseExtremos = declaradas.length >= 2 ? declaradas : ord;
+
+        // Se a pergunta citou categorias específicas (ex.: "brancos e pretos", "ensino superior"), destaca diretamente.
+        let destaqueEspecifico = null;
+        if (r.eixo === "raca_cor") {
+          const pedidas = [];
+          if (contemTermo(normPerg, ["branco", "branca", "brancos", "brancas"])) pedidas.push("branca");
+          if (contemTermo(normPerg, ["preto", "preta", "pretos", "pretas", "negro", "negra", "negros", "negras"])) pedidas.push("preta");
+          if (contemTermo(normPerg, ["pardo", "parda", "pardos", "pardas"])) pedidas.push("parda");
+          if (contemTermo(normPerg, ["amarelo", "amarela", "amarelos", "amarelas"])) pedidas.push("amarela");
+          if (contemTermo(normPerg, ["indigena", "indigenas"])) pedidas.push("indigena");
+          const enc = pedidas
+            .map((p) => ord.find((l) => normalizarTexto(l.categoria).includes(p)))
+            .filter(Boolean);
+          if (enc.length === 2) {
+            const [a, b] = enc;
+            const dif = a.salario_medio_admissao - b.salario_medio_admissao;
+            const pct = b.salario_medio_admissao > 0 ? (100.0 * dif) / b.salario_medio_admissao : null;
+            destaqueEspecifico =
+              `No eixo ${r.rotuloEixo} (${recorteP5}), "${a.categoria}" teve salário médio de ${moedaSimples(a.salario_medio_admissao)} ` +
+              `(n = ${inteiroSimples(a.qtd_salarios_admissao)}) e "${b.categoria}" de ${moedaSimples(b.salario_medio_admissao)} ` +
+              `(n = ${inteiroSimples(b.qtd_salarios_admissao)}) — diferença de ${moedaSimples(dif)}${pct !== null ? ` (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)` : ""}.`;
+          }
+        } else if (r.eixo === "escolaridade") {
+          const mapaEsc = [
+            [["ensino superior", "nivel superior", "graduacao", "superior completo"], /superior|mestrado|doutorado/i, "no ensino superior"],
+            [["medio completo", "ensino medio completo"], /^m[eé]dio completo$/i, "no ensino médio completo"],
+            [["ensino medio", "nivel medio"], /m[eé]dio/i, "no ensino médio"],
+            [["fundamental"], /fundamental/i, "no ensino fundamental"],
+            [["mestrado"], /mestrado/i, "no mestrado"],
+            [["doutorado"], /doutorado/i, "no doutorado"],
+          ];
+          for (const [termosEsc, regexEsc, rotuloEsc] of mapaEsc) {
+            if (contemTermo(normPerg, termosEsc)) {
+              const encEsc = ord.filter((l) => regexEsc.test(l.categoria));
+              if (encEsc.length) {
+                destaqueEspecifico =
+                  `No eixo ${r.rotuloEixo} (${recorteP5}), os salários médios de admissão ${rotuloEsc} foram: ` +
+                  `${encEsc.map((l) => `${l.categoria}: ${moedaSimples(l.salario_medio_admissao)} (n = ${inteiroSimples(l.qtd_salarios_admissao)})`).join("; ")}.`;
+              }
+              break;
+            }
+          }
+        }
+
+        resumoExecutivo = destaqueEspecifico || (baseExtremos.length
+          ? `No eixo ${r.rotuloEixo} (${recorteP5}), entre as categorias declaradas, o maior salário médio publicado foi em "${baseExtremos[0].categoria}" (${moedaSimples(baseExtremos[0].salario_medio_admissao)}) e o menor em "${baseExtremos[baseExtremos.length - 1].categoria}" (${moedaSimples(baseExtremos[baseExtremos.length - 1].salario_medio_admissao)}).`
+          : `Nenhuma categoria salarial publicada para ${r.rotuloEixo} em ${recorteP5} (grupos ou salários < 5 omitidos).`);
       }
       return {
         perguntaOriginal: texto,
         suportada: true,
         intencao,
-        tituloIntencao: `P5 — Perfil Sociodemográfico: ${r.rotuloEixo} (${recorteDesc})`,
+        tituloIntencao: `P5 — Perfil Sociodemográfico: ${r.rotuloEixo} (${recorteP5})`,
         colecao: "perfis",
-        filtros: { ...filtros, eixo: r.eixo },
+        filtros: { ...filtrosP5, eixo: r.eixo },
         dadosAnalise: r,
         resumoExecutivo,
         auditoria: {
@@ -1161,6 +1648,8 @@
     calcularP3,
     calcularP4,
     calcularP5,
+    planejarConsulta,
+    executarConsulta,
     responderPergunta,
   };
 });

@@ -23,9 +23,116 @@ from typing import Any, Iterable
 import duckdb
 
 from src.app.busca_cbo import IndiceVetorialCBO, normalizar_texto
-from src.metricas.camada_semantica import expressao as _m
+from src.metricas.camada_semantica import (
+    catalogo as _catalogo_metricas,
+    catalogo_dimensoes as _catalogo_dimensoes,
+    expressao as _m,
+    salario_maximo_valido as _salario_maximo_valido,
+)
 
 SECOES_CNAE_VALIDAS = frozenset("ABCDEFGHIJKLMNOPQRSTU")
+
+TERMOS_SETORIAIS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("A", ("agro", "agropecuaria", "agricultura", "pecuaria", "florestal", "pesca")),
+    ("B", ("extrativa", "extrativas", "mineracao")),
+    ("C", ("industria", "industrias", "industria de transformacao", "manufatura", "fabrica")),
+    ("D", ("eletricidade", "energia eletrica", "gas")),
+    ("E", ("saneamento", "agua e esgoto", "residuos")),
+    ("F", ("construcao", "construcao civil", "obras")),
+    ("G", ("comercio", "varejo", "atacado", "supermercado", "loja", "lojas")),
+    ("H", ("transporte", "transportes", "logistica", "armazenagem", "correio")),
+    ("I", ("alojamento", "alimentacao", "hotelaria", "restaurante", "restaurantes", "turismo")),
+    ("J", ("tecnologia", "informacao e comunicacao", "ti", "software", "telecomunicacoes")),
+    ("K", ("financeiro", "financeiras", "banco", "bancos", "seguros")),
+    ("L", ("imobiliaria", "imobiliarias", "imoveis")),
+    ("M", ("cientificas", "consultoria", "engenharia", "juridicas", "contabilidade")),
+    ("N", ("servicos complementares", "terceirizacao", "atividades administrativas")),
+    ("O", ("administracao publica", "setor publico", "seguridade social", "governo")),
+    ("P", ("educacao", "ensino", "escolas", "universidades")),
+    ("Q", ("saude", "hospital", "hospitais", "servicos sociais", "clinicas")),
+    ("R", ("artes", "cultura", "esporte", "recreacao")),
+    ("S", ("outras atividades de servicos",)),
+    ("T", ("servicos domesticos",)),
+)
+
+TERMOS_ESCOLARIDADE_PERFIL: tuple[str, ...] = (
+    "escolaridade", "grau de instrucao", "nivel de ensino", "nivel escolar",
+    "ensino superior", "ensino medio", "ensino fundamental",
+    "nivel superior", "nivel medio", "nivel fundamental",
+    "superior completo", "superior incompleto",
+    "medio completo", "medio incompleto",
+    "fundamental completo", "fundamental incompleto",
+    "pos graduacao", "mestrado", "doutorado", "graduacao", "analfabeto",
+)
+
+TERMOS_RACA_PERFIL: tuple[str, ...] = (
+    "raca", "racas", "raca cor", "por cor", "cor ou raca", "etnia", "etnias",
+    "branco", "branca", "brancos", "brancas",
+    "preto", "preta", "pretos", "pretas",
+    "pardo", "parda", "pardos", "pardas",
+    "negro", "negra", "negros", "negras",
+    "indigena", "indigenas",
+    "amarelo", "amarela", "amarelos", "amarelas",
+)
+
+CAPITAIS_NOMEADAS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
+    ("goiania", "GO", "Goiânia", ("goias", "estado", "go")),
+    ("cuiaba", "MT", "Cuiabá", ("mato grosso", "estado", "mt")),
+    ("campo grande", "MS", "Campo Grande", ("mato grosso do sul", "estado", "ms")),
+    ("brasilia", "DF", "Brasília", ()),
+)
+
+TERMOS_DIMENSAO_OCUPACAO: tuple[str, ...] = (
+    "profissao", "profissoes", "cargo", "cargos", "ocupacao", "ocupacoes", "cbo", "cbos",
+)
+
+NOMES_CARGOS_EXPLICITOS: tuple[str, ...] = (
+    "programador", "programadora", "desenvolvedor", "desenvolvedora",
+    "engenheiro", "engenheira", "arquiteto", "arquiteta", "medico", "medica",
+    "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico", "farmaceutica",
+    "psicologo", "psicologa", "nutricionista", "fisioterapeuta", "veterinario", "veterinaria",
+    "biomedico", "biomedica", "motorista", "motorista de aplicativo", "motorista de uber",
+    "motorista de onibus", "caminhoneiro", "carreteiro", "pedreiro", "servente",
+    "carpinteiro", "encanador", "marceneiro", "pintor", "vendedor", "vendedora",
+    "balconista", "operador de caixa", "caixa de supermercado", "telemarketing",
+    "call center", "frentista", "professor", "professora", "professores", "docente",
+    "pedagogo", "pedagoga", "advogado", "advogada", "contador", "contadora",
+    "economista", "bancario", "bancaria", "administrador", "administradora",
+    "gerente", "gerente de loja", "gerente comercial", "diretor", "faxineiro", "faxineira",
+    "auxiliar de limpeza", "vigilante", "porteiro", "policial", "bombeiro",
+    "cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista",
+    "churrasqueiro", "pizzaiolo", "trabalhador rural", "trabalhadores rurais", "rurais",
+    "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "eletricista",
+    "mecanico", "soldador", "costureiro", "costureira", "almoxarife", "estoquista",
+    "repositor", "operador de producao", "operador de empilhadeira", "entregador",
+    "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio",
+    "recepcionista", "secretaria", "acougueiro", "padeiro", "motoboy",
+    "cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "cuidador",
+    "jornalista", "designer", "corretor", "corretor de imoveis", "personal trainer", "piloto",
+    "cientista de dados", "analista de dados", "analista de sistemas", "analista de rh",
+    "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
+)
+
+SCORE_MINIMO_OCUPACAO_IMPLICITA = 0.40
+
+NUMEROS_POR_EXTENSO: dict[str, int] = {
+    "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5,
+    "seis": 6, "sete": 7, "oito": 8, "nove": 9, "dez": 10,
+}
+
+PRIORIDADE_METRICA_SEMANTICA: tuple[str, ...] = (
+    "indice_fluxos_pareados_pct",
+    "salario_medio_admissao",
+    "saldo",
+    "desligamentos",
+    "admissoes",
+)
+
+ORDEM_DIMENSOES_PADRAO_SEMANTICA: tuple[str, ...] = (
+    "codigo_secao",
+    "sigla_uf",
+    "competencia",
+)
 
 TABELAS_GOLD_PERMITIDAS = frozenset({
     "gold.dim_competencia",
@@ -290,44 +397,71 @@ def validar_sql_seguro(sql: str) -> None:
                     )
 
 
+def _detectar_capital_nomeada(norm: str) -> tuple[str, str] | None:
+    """Retorna (sigla_uf, nome_capital) quando uma das 4 capitais do Centro-Oeste é citada isoladamente."""
+    for termo, uf, nome, estado_termos in CAPITAIS_NOMEADAS:
+        if _contem_termo(norm, (termo,)) and not _contem_termo(norm, estado_termos):
+            return uf, nome
+    return None
+
+
 def _extrair_filtros_pergunta(pergunta: str) -> dict[str, Any]:
-    """Extrai filtros explícitos de UF, ano, localidade e eixo demográfico usando palavras inteiras."""
+    """Extrai filtros explícitos de UF, ano, seção CNAE, localidade e eixo demográfico usando palavras inteiras."""
     norm = normalizar_texto(pergunta)
     filtros: dict[str, Any] = {}
 
-    # UF
+    # UF(s) — suporta comparação entre múltiplas UFs ("compare DF e GO", "GO vs MT")
+    ufs_encontradas: list[str] = []
     if _contem_termo(norm, ("distrito federal", "brasilia", "df")):
-        filtros["sigla_uf"] = "DF"
-    elif _contem_termo(norm, ("goias", "goiania", "go")):
-        filtros["sigla_uf"] = "GO"
-    elif _contem_termo(norm, ("mato grosso do sul", "campo grande", "ms")):
-        filtros["sigla_uf"] = "MS"
-    elif _contem_termo(norm, ("mato grosso", "cuiaba", "mt")):
-        filtros["sigla_uf"] = "MT"
+        ufs_encontradas.append("DF")
+    if _contem_termo(norm, ("goias", "goiania", "go")):
+        ufs_encontradas.append("GO")
+    if _contem_termo(norm, ("mato grosso do sul", "campo grande", "ms")):
+        ufs_encontradas.append("MS")
+    norm_sem_ms = re.sub(r"\bmato grosso do sul\b", " ", norm)
+    if _contem_termo(norm_sem_ms, ("mato grosso", "cuiaba", "mt")):
+        ufs_encontradas.append("MT")
 
-    # Ano (2023 a 2026)
-    anos = [int(a) for a in re.findall(r"\b(202[3-6])\b", norm)]
+    if len(ufs_encontradas) == 1:
+        filtros["sigla_uf"] = ufs_encontradas[0]
+    elif len(ufs_encontradas) > 1:
+        filtros["ufs"] = ufs_encontradas
+
+    # Ano(s) (2023 a 2026)
+    anos = sorted({int(a) for a in re.findall(r"\b(202[3-6])\b", norm)})
     if len(anos) == 1:
         filtros["ano"] = anos[0]
+    elif len(anos) > 1:
+        filtros["anos"] = anos
+
+    eh_escolaridade_perfil = _contem_termo(norm, TERMOS_ESCOLARIDADE_PERFIL)
+
+    # Seção CNAE (evita confundir "ensino superior/médio/fundamental" com a seção P - Educação)
+    m_secao = re.search(r"\b(?:secao|cnae)\s+([a-u])\b", norm)
+    if m_secao and m_secao.group(1).upper() in SECOES_CNAE_VALIDAS:
+        filtros["codigo_secao"] = m_secao.group(1).upper()
+    else:
+        for codigo, termos in TERMOS_SETORIAIS:
+            termos_efetivos = (
+                tuple(t for t in termos if t != "ensino")
+                if (codigo == "P" and eh_escolaridade_perfil)
+                else termos
+            )
+            if _contem_termo(norm, termos_efetivos):
+                filtros["codigo_secao"] = codigo
+                break
 
     # Eixo demográfico (P5) — usa palavras inteiras para evitar falsos positivos (ex.: 'cor' em 'coracao'/'recorte')
     if _contem_termo(norm, ("sexo", "genero", "homem", "mulher", "homens", "mulheres", "feminino", "masculino")):
         filtros["eixo"] = "sexo"
-    elif _contem_termo(
-        norm,
-        ("raca", "racas", "raca cor", "por cor", "cor ou raca", "branca", "preta", "parda", "indigena", "amarela", "negros", "negras", "pardos", "pardas"),
-    ):
+    elif _contem_termo(norm, TERMOS_RACA_PERFIL):
         filtros["eixo"] = "raca_cor"
-    elif _contem_termo(
+    elif eh_escolaridade_perfil or _contem_termo(
         norm,
-        (
-            "escolaridade", "instrucao", "ensino", "superior", "fundamental",
-            "ensino medio", "medio completo", "medio incompleto", "pos graduacao",
-            "mestrado", "doutorado", "analfabeto", "estudo", "graduacao",
-        ),
+        ("instrucao", "ensino", "superior", "fundamental", "estudo", "estudos"),
     ):
         filtros["eixo"] = "escolaridade"
-    elif _contem_termo(norm, ("idade", "faixa etaria", "etaria", "jovens", "idosos", "anos de idade")):
+    elif _contem_termo(norm, ("idade", "idades", "faixa etaria", "faixas etarias", "etaria", "jovens", "idosos", "anos de idade")):
         filtros["eixo"] = "faixa_etaria"
 
     # Nível para P3
@@ -689,6 +823,729 @@ from referencias
 order by sigla_uf, is_capital, codigo_secao, eixo, codigo_categoria"""
 
 
+def _detectar_operacao_semantica(norm: str) -> dict[str, Any] | None:
+    """Identifica a operação analítica (ranking, série temporal, comparação ou total) na pergunta."""
+    match_top = re.search(r"\btop\s*(\d{1,2})\b", norm) or re.search(
+        r"\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+"
+        r"(?:maiores|menores|primeir[oa]s|ultim[oa]s|setores|secoes|estados|ufs|meses|anos|categorias|profissoes|cargos|ocupacoes|cbos)\b",
+        norm,
+    )
+    limite: int | None = None
+    if match_top:
+        bruto_n = match_top.group(1)
+        limite = NUMEROS_POR_EXTENSO.get(bruto_n) or int(bruto_n)
+        limite = max(1, min(limite, 25))
+
+    if re.search(r"\b(evolucao|evoluiu|evoluiram|evoluindo|ao longo|tendencia|historico|serie|subiu|caiu|aumentou|diminuiu|melhorou|piorou|variacao|variou|mudou)\b", norm):
+        tendencia_anual = bool(
+            re.search(r"\b(subiu|caiu|aumentou|diminuiu|melhorou|piorou|evoluiram)\b", norm)
+            and not re.search(r"\b(mes|meses|mensal)\b", norm)
+        )
+        return {
+            "tipo": "serie",
+            "direcao": "asc",
+            "limite": None,
+            "completo": True,
+            "comparar": False,
+            "tendencia_anual": tendencia_anual,
+        }
+
+    menor = bool(re.search(r"\b(menor|menores|minimo|minima|minimos|minimas|mais baix[oa]s?|pior|piores|menos)\b", norm))
+    maior = bool(re.search(r"\b(maior|maiores|maximo|maxima|maximos|maximas|mais alt[oa]s?|melhor|melhores|lider|lidera|lideram|recorde|pico|topo|top|mais|primeir[oa]s)\b", norm))
+    if menor or maior or limite is not None:
+        return {"tipo": "ranking", "direcao": "asc" if menor else "desc", "limite": limite, "completo": False, "comparar": False}
+
+    if re.search(r"\b(ranking|rank|ordene|ordenar|ordenad[oa]s?|classificacao|compare|comparar|comparacao|comparativo|versus|vs|por)\b", norm):
+        comparar = bool(re.search(r"\b(compare|comparar|comparacao|comparativo|versus|vs)\b", norm))
+        return {"tipo": "ranking", "direcao": "desc", "limite": None, "completo": True, "comparar": comparar}
+
+    if re.search(r"\b(quant[oa]s|total|soma|somam|somaram|qual|quais|quanto|mostre|mostrar|informe|informar|calcule|calcular|exiba|exibir|panorama|resumo|visao geral|situacao|cenario|como esta)\b", norm):
+        return {"tipo": "total", "direcao": "desc", "limite": None, "completo": False, "comparar": False}
+
+    return None
+
+
+def planejar_consulta_semantica(
+    pergunta: str,
+    filtros: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Planeja consulta livre usando o vocabulário oficial da camada semântica (`metricas.yml`).
+
+    Suporta todas as dimensões do catálogo semântico mais o ranking oficial por ocupação CBO
+    (`codigo_cbo`, exclusivo do banco Gold interno com limiar estatístico >= 5).
+    """
+    norm = normalizar_texto(pergunta)
+    if not norm:
+        return None
+    filtros_efetivos = dict(filtros) if filtros is not None else _extrair_filtros_pergunta(pergunta)
+    operacao = _detectar_operacao_semantica(norm)
+    anos_comparados = filtros_efetivos.get("anos") if isinstance(filtros_efetivos.get("anos"), list) and len(filtros_efetivos["anos"]) >= 2 else None
+    ufs_comparadas = filtros_efetivos.get("ufs") if isinstance(filtros_efetivos.get("ufs"), list) and len(filtros_efetivos["ufs"]) >= 2 else None
+
+    cat_metricas = _catalogo_metricas()
+    cat_dims = _catalogo_dimensoes()
+
+    metricas_casadas = [
+        m for m in cat_metricas.values()
+        if m.sinonimos and _contem_termo(norm, tuple(normalizar_texto(s) for s in m.sinonimos))
+    ]
+    nomes_casados = {m.nome for m in metricas_casadas}
+    # Admissões + desligamentos juntos pertencem ao ranking duplo (P1) ou série dupla (P2).
+    if "admissoes" in nomes_casados and "desligamentos" in nomes_casados:
+        return None
+
+    filtradas = {d for d in ("sigla_uf", "codigo_secao", "ano") if filtros_efetivos.get(d)}
+    citadas = [
+        d for d in cat_dims.values()
+        if d.nome not in filtradas
+        and _contem_termo(norm, tuple(normalizar_texto(s) for s in d.sinonimos))
+    ]
+    pediu_dim_cbo = _contem_termo(norm, TERMOS_DIMENSAO_OCUPACAO) and _extrair_termo_ocupacao(pergunta) is None
+    pediu_municipio = _contem_termo(norm, ("cidade", "cidades", "municipio", "municipios"))
+    capital_nomeada = _detectar_capital_nomeada(norm)
+    pediu_panorama = _contem_termo(norm, ("panorama", "resumo", "visao geral", "situacao", "cenario", "como esta", "mercado de trabalho"))
+
+    if operacao is None and ufs_comparadas:
+        operacao = {"tipo": "ranking", "direcao": "desc", "limite": None, "completo": True, "comparar": True}
+    elif operacao is None and anos_comparados:
+        operacao = {"tipo": "serie", "direcao": "asc", "limite": None, "completo": True, "comparar": True}
+    elif operacao is None and metricas_casadas and (filtradas or capital_nomeada):
+        operacao = {"tipo": "total", "direcao": "desc", "limite": None, "completo": False, "comparar": False}
+    if operacao is None:
+        return None
+
+    comparativo_multi = False
+    if metricas_casadas:
+        metricas_casadas.sort(
+            key=lambda m: PRIORIDADE_METRICA_SEMANTICA.index(m.nome)
+            if m.nome in PRIORIDADE_METRICA_SEMANTICA
+            else 99
+        )
+        metrica = metricas_casadas[0]
+    elif (
+        ufs_comparadas
+        or anos_comparados
+        or ((operacao.get("comparar") or operacao["tipo"] == "ranking") and (citadas or pediu_dim_cbo))
+        or (operacao["tipo"] == "total" and pediu_panorama)
+    ):
+        metrica = cat_metricas["saldo"]
+        comparativo_multi = True
+    elif operacao["tipo"] == "serie" and _contem_termo(norm, ("emprego", "empregos")):
+        metrica = cat_metricas["saldo"]
+    else:
+        return None
+
+    dimensao_nome: str | None = None
+    dimensao_label: str | None = None
+    dimensao_implicita = False
+    municipio_agrupado_uf = False
+
+    if ufs_comparadas:
+        operacao = {**operacao, "tipo": "ranking", "completo": True, "comparar": True, "comparativo_ufs": True}
+        dimensao_nome = "sigla_uf"
+        dimensao_label = cat_dims["sigla_uf"].label
+    elif anos_comparados:
+        operacao = {**operacao, "tipo": "serie", "completo": True, "comparativo_anos": True}
+        dimensao_nome = "ano"
+        dimensao_label = cat_dims["ano"].label
+    elif operacao["tipo"] == "serie":
+        usa_ano = any(c.nome == "ano" for c in citadas) or (bool(operacao.get("tendencia_anual")) and not filtros_efetivos.get("ano"))
+        dim_escolhida = cat_dims["ano" if usa_ano else "competencia"]
+        dimensao_nome = dim_escolhida.nome
+        dimensao_label = dim_escolhida.label
+    elif operacao["tipo"] == "ranking":
+        if pediu_dim_cbo:
+            dimensao_nome = "codigo_cbo"
+            dimensao_label = "Ocupação (CBO 2002)"
+        elif pediu_municipio and not capital_nomeada and not citadas:
+            dimensao_nome = "sigla_uf"
+            dimensao_label = cat_dims["sigla_uf"].label
+            municipio_agrupado_uf = True
+        elif citadas:
+            dim_escolhida = next((c for c in citadas if c.eixo), citadas[0])
+            dimensao_nome = dim_escolhida.nome
+            dimensao_label = dim_escolhida.label
+        else:
+            padrao = next((n for n in ORDEM_DIMENSOES_PADRAO_SEMANTICA if n not in filtradas), "codigo_secao")
+            dimensao_nome = padrao
+            dimensao_label = cat_dims[padrao].label
+            dimensao_implicita = True
+
+    if operacao["tipo"] != "total" and not dimensao_nome:
+        return None
+    if operacao.get("completo") and not operacao.get("comparativo_anos") and not operacao.get("comparativo_ufs") and dimensao_nome in ("competencia", "ano"):
+        operacao = {**operacao, "tipo": "serie"}
+
+    usar_is_capital = (
+        capital_nomeada is not None
+        and not ufs_comparadas
+        and dimensao_nome != "is_capital"
+        and not _contem_termo(norm, ("interior",))
+    )
+
+    return {
+        "metrica": metrica,
+        "operacao": operacao,
+        "dimensao": dimensao_nome,
+        "dimensao_label": dimensao_label,
+        "dimensao_implicita": dimensao_implicita,
+        "municipio_agrupado_uf": municipio_agrupado_uf,
+        "comparativo_multi_metrica": comparativo_multi,
+        "capital_nomeada": capital_nomeada[1] if usar_is_capital else None,
+        "usar_is_capital": usar_is_capital,
+    }
+
+
+def _gerar_sql_consulta_semantica(plano: dict[str, Any], filtros: dict[str, Any]) -> str:
+    """Compila SQL auditável na camada Gold para uma consulta planejada via camada semântica."""
+    metrica = plano["metrica"]
+    operacao = plano["operacao"]
+    dim = plano["dimensao"]
+    direcao = "asc" if operacao.get("direcao") == "asc" else "desc"
+    limite = operacao.get("limite")
+    if operacao["tipo"] == "ranking" and not operacao.get("completo"):
+        limite = limite or (10 if dim == "codigo_cbo" else 5)
+
+    uf = filtros.get("sigla_uf") if filtros.get("sigla_uf") in ("DF", "GO", "MT", "MS") else None
+    ufs_lista = [
+        u for u in (filtros.get("ufs") or [])
+        if u in ("DF", "GO", "MT", "MS")
+    ]
+    ano = int(filtros["ano"]) if filtros.get("ano") and int(filtros["ano"]) in (2023, 2024, 2025, 2026) else None
+    anos_lista = [
+        int(a) for a in (filtros.get("anos") or [])
+        if int(a) in (2023, 2024, 2025, 2026)
+    ]
+    secao = str(filtros.get("codigo_secao") or "").upper()
+    if secao not in SECOES_CNAE_VALIDAS:
+        secao = ""
+    codigos_cbo = [str(c).zfill(6) for c in (filtros.get("codigos_cbo") or []) if str(c).strip()]
+    usar_capital = bool(plano.get("usar_is_capital"))
+
+    # Escolhe a fonte mais rápida e exata da camada Gold:
+    # - Ranking de ocupações (codigo_cbo), filtro CBO, ou combinação is_capital + codigo_secao -> gold.fct_movimentacao
+    # - Dimensão/filtro codigo_secao (sem is_capital/CBO) -> gold.fct_setor_mensal
+    # - Demais dimensões geográficas/temporais/totais -> gold.fct_geografia_mensal
+    precisa_eventos = (
+        dim == "codigo_cbo"
+        or bool(codigos_cbo)
+        or (usar_capital and (dim == "codigo_secao" or bool(secao)))
+    )
+    if precisa_eventos:
+        origem = "evento"
+        tabela = "gold.fct_movimentacao"
+        alias = "f"
+        conds = [
+            "f.is_identificado",
+            "f.is_centro_oeste",
+            "f.ano between 2023 and 2026",
+        ]
+        if uf:
+            conds.append(f"f.sigla_uf = '{uf}'")
+        elif ufs_lista:
+            lista_ufs = ", ".join(f"'{u}'" for u in ufs_lista)
+            conds.append(f"f.sigla_uf in ({lista_ufs})")
+        if ano:
+            conds.append(f"f.ano = {ano}")
+        elif anos_lista:
+            conds.append(f"f.ano in ({', '.join(str(a) for a in anos_lista)})")
+        if secao:
+            conds.append(f"f.codigo_secao = '{secao}'")
+        if usar_capital:
+            conds.append("f.is_capital")
+        if codigos_cbo:
+            lista_cbo = ", ".join(f"'{c}'" for c in codigos_cbo)
+            conds.append(f"f.codigo_cbo in ({lista_cbo})")
+    else:
+        origem = "agregado"
+        usa_setor = dim == "codigo_secao" or bool(secao)
+        tabela = "gold.fct_setor_mensal" if usa_setor else "gold.fct_geografia_mensal"
+        alias = "s" if usa_setor else "g"
+        conds = []
+        if uf:
+            conds.append(f"{alias}.sigla_uf = '{uf}'")
+        elif ufs_lista:
+            lista_ufs = ", ".join(f"'{u}'" for u in ufs_lista)
+            conds.append(f"{alias}.sigla_uf in ({lista_ufs})")
+        if ano:
+            conds.append(f"year({alias}.competencia) = {ano}")
+        elif anos_lista:
+            conds.append(f"year({alias}.competencia) in ({', '.join(str(a) for a in anos_lista)})")
+        if secao:
+            conds.append(f"{alias}.codigo_secao = '{secao}'")
+        if usar_capital and not usa_setor:
+            conds.append(f"{alias}.is_capital")
+
+    if dim == "codigo_secao":
+        conds.append(f"{alias}.codigo_secao <> 'Z'")
+
+    metricas_agregado = ",\n        ".join([
+        f"coalesce({_m('admissoes', 'agregado')}, 0) as admissoes",
+        f"coalesce({_m('desligamentos', 'agregado')}, 0) as desligamentos",
+        f"coalesce({_m('saldo', 'agregado')}, 0) as saldo",
+        f"coalesce({_m('qtd_salarios_admissao', 'agregado')}, 0) as qtd_salarios_admissao",
+        f"{_m('salario_medio_admissao', 'agregado')} as salario_medio_admissao",
+        f"{_m('indice_fluxos_pareados_pct', 'agregado')} as indice_fluxos_pareados_pct",
+    ])
+    where_sql = f"where {' and '.join(conds)}" if conds else ""
+
+    if operacao["tipo"] == "total" or dim is None:
+        if precisa_eventos:
+            return f"""with base as (
+    select
+        1 as grupo,
+        {_COLUNAS_MEDIDAS_EVENTO}
+    from gold.fct_movimentacao f
+    {where_sql}
+    group by 1
+)
+select
+    'Total no recorte' as rotulo,
+    {metricas_agregado}
+from base"""
+        return f"""select
+        'Total no recorte' as rotulo,
+        {metricas_agregado}
+from {tabela} {alias}
+{where_sql}"""
+
+    if dim == "codigo_cbo":
+        conds_cbo = conds + ["c.is_cadastro_oficial"]
+        conds_sal = conds + ["f.saldo_movimentacao = 1", "f.salario_valido"]
+        having_sql = (
+            "having qtd_salarios_admissao >= 5"
+            if metrica.nome == "salario_medio_admissao"
+            else "having admissoes + desligamentos >= 5"
+        )
+        limit_sql = f"\nlimit {int(limite)}" if limite else ""
+        return f"""with base as (
+    select
+        c.codigo_cbo as chave,
+        c.codigo_cbo || ' — ' || c.titulo_ocupacao as rotulo,
+        {_COLUNAS_MEDIDAS_EVENTO}
+    from gold.fct_movimentacao f
+    join gold.dim_cbo c on f.codigo_cbo = c.codigo_cbo
+    where {' and '.join(conds_cbo)}
+    group by c.codigo_cbo, c.titulo_ocupacao
+), salarios_cbo as (
+    select
+        f.codigo_cbo as chave,
+        count(f.id_movimentacao) as qtd_sal_dist,
+        quantile_cont(f.salario_mensal, 0.50) as salario_mediano,
+        max(f.salario_mensal) as salario_maximo
+    from gold.fct_movimentacao f
+    where {' and '.join(conds_sal)}
+    group by f.codigo_cbo
+    -- Mediana e máximo de menos de 5 salários revelariam salários individuais.
+    having count(f.id_movimentacao) >= 5
+), grupos as (
+    select
+        chave,
+        rotulo,
+        {metricas_agregado}
+    from base
+    group by chave, rotulo
+    {having_sql}
+)
+select
+    g.chave, g.rotulo, g.admissoes, g.desligamentos, g.saldo,
+    g.qtd_salarios_admissao, g.salario_medio_admissao, g.indice_fluxos_pareados_pct,
+    s.salario_mediano, s.salario_maximo
+from grupos g
+left join salarios_cbo s on g.chave = s.chave
+where g.{metrica.nome} is not null
+order by g.{metrica.nome} {direcao}, g.admissoes desc, g.chave asc{limit_sql}"""
+
+    if dim == "codigo_secao":
+        limit_sql = f"\nlimit {int(limite)}" if limite else ""
+        if precisa_eventos:
+            cte_grupos = f"""base as (
+    select
+        f.codigo_secao as chave,
+        {_COLUNAS_MEDIDAS_EVENTO}
+    from gold.fct_movimentacao f
+    {where_sql}
+    group by f.codigo_secao
+), grupos as (
+    select
+        chave,
+        {metricas_agregado}
+    from base
+    group by chave
+)"""
+        else:
+            cte_grupos = f"""grupos as (
+    select
+        {alias}.codigo_secao as chave,
+        {metricas_agregado}
+    from {tabela} {alias}
+    {where_sql}
+    group by {alias}.codigo_secao
+)"""
+        return f"""with {cte_grupos}, secoes as (
+    select distinct codigo_secao, descricao_secao from gold.dim_cnae
+)
+select
+    g.chave,
+    g.chave || ' — ' || coalesce(d.descricao_secao, g.chave) as rotulo,
+    g.admissoes,
+    g.desligamentos,
+    g.saldo,
+    g.qtd_salarios_admissao,
+    g.salario_medio_admissao,
+    g.indice_fluxos_pareados_pct
+from grupos g
+left join secoes d on g.chave = d.codigo_secao
+where g.{metrica.nome} is not null
+order by g.{metrica.nome} {direcao}, g.admissoes desc, g.chave asc{limit_sql}"""
+
+    if dim == "sigla_uf":
+        chave_expr = f"{alias}.sigla_uf"
+        rotulo_expr = f"{alias}.sigla_uf"
+    elif dim == "is_capital":
+        chave_expr = f"case when {alias}.is_capital then 'capital' else 'interior' end"
+        rotulo_expr = f"case when {alias}.is_capital then 'Capitais' else 'Interior' end"
+    elif dim == "competencia":
+        chave_expr = f"strftime({alias}.competencia, '%Y-%m')"
+        rotulo_expr = f"strftime({alias}.competencia, '%Y-%m')"
+    elif dim == "ano":
+        chave_expr = f"cast(year({alias}.competencia) as varchar)"
+        rotulo_expr = f"cast(year({alias}.competencia) as varchar)"
+    else:
+        raise ValueError(f"Dimensão semântica não suportada no gerador SQL: {dim!r}")
+
+    ordem_sql = (
+        "order by chave asc"
+        if operacao["tipo"] == "serie"
+        else f"order by {metrica.nome} {direcao}, admissoes desc, chave asc"
+    )
+    limit_sql = f"\nlimit {int(limite)}" if (limite and operacao["tipo"] != "serie") else ""
+
+    if precisa_eventos:
+        return f"""with base as (
+    select
+        {chave_expr} as chave,
+        {rotulo_expr} as rotulo,
+        {_COLUNAS_MEDIDAS_EVENTO}
+    from gold.fct_movimentacao f
+    {where_sql}
+    group by 1, 2
+), grupos as (
+    select
+        chave,
+        rotulo,
+        {metricas_agregado}
+    from base
+    group by chave, rotulo
+)
+select
+    chave, rotulo, admissoes, desligamentos, saldo,
+    qtd_salarios_admissao, salario_medio_admissao, indice_fluxos_pareados_pct
+from grupos
+where {metrica.nome} is not null
+{ordem_sql}{limit_sql}"""
+
+    return f"""with grupos as (
+    select
+        {chave_expr} as chave,
+        {rotulo_expr} as rotulo,
+        {metricas_agregado}
+    from {tabela} {alias}
+    {where_sql}
+    group by 1, 2
+)
+select
+    chave, rotulo, admissoes, desligamentos, saldo,
+    qtd_salarios_admissao, salario_medio_admissao, indice_fluxos_pareados_pct
+from grupos
+where {metrica.nome} is not null
+{ordem_sql}{limit_sql}"""
+
+
+def _detectar_distribuicao_salarial(
+    pergunta: str,
+    filtros: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Detecta perguntas sobre extremos salariais (MAX/MIN válidos) ou distribuição (mediana, percentis).
+
+    Diferencia pedidos explícitos de salário absoluto, registrado, mediana ou percentis dos pedidos padrão
+    de média salarial por grupo, mantendo paridade integral com a camada semântica e o canal público.
+    """
+    norm = normalizar_texto(pergunta)
+    if not norm:
+        return None
+
+    menciona_salario = bool(
+        re.search(r"\b(salario|salarios|salarial|salariais|remuneracao|remuneracoes|renda|ganho|ganhos)\b", norm)
+    )
+    pede_percentil = bool(
+        re.search(
+            r"\b(mediana|mediano|medianos|percentil|percentis|quantil|quantis|quartil|quartis|"
+            r"distribuicao\s+(?:salarial|de\s+salarios?|dos\s+salarios?)|p10|p25|p50|p75|p90|p95|p99)\b",
+            norm,
+        )
+    )
+    rejeita_media = bool(
+        re.search(
+            r"\b(nao\s+(?:quero\s+(?:saber\s+)?)?(?:o\s+|a\s+)?(?:maior\s+|menor\s+)?(?:salario\s+)?medi[oa]|"
+            r"sem\s+(?:ser\s+)?(?:o\s+|a\s+)?(?:salario\s+)?medi[oa]|"
+            r"fora\s+(?:o\s+|a\s+)?medi[oa]|alem\s+da\s+media)\b",
+            norm,
+        )
+    )
+    pede_extremo_absoluto = bool(
+        re.search(
+            r"\b(extremos?\s+salaria(?:l|is)|teto\s+salarial|piso\s+salarial|"
+            r"(?:maior|menor|maximo|minimo)\s+(?:valor\s+(?:de\s+|do\s+)?)?salario\s+"
+            r"(?:absoluto|registrado|individual|isolado|real|pago|declarado|efetivo|bruto|valido|exato|"
+            r"de\s+verdade|ja\s+(?:foi\s+)?(?:pago|registrado|declarado|recebido)|"
+            r"que\s+(?:ja\s+)?(?:foi\s+)?(?:pago|registrado|declarado|recebido|contratado|admitido|alguem|existe)|"
+            r"da\s+base|na\s+base|do\s+banco|no\s+banco|no\s+caged|do\s+caged)|"
+            r"salario\s+(?:maximo|minimo)\s+(?:absoluto|registrado|individual|real|pago|valido|da\s+base|no\s+caged)|"
+            r"salario\s+absoluto|salario\s+real\s+(?:mais\s+alto|mais\s+baixo|maximo|minimo))\b",
+            norm,
+        )
+    )
+
+    if not (pede_percentil or (menciona_salario and (rejeita_media or pede_extremo_absoluto))):
+        return None
+    if pede_percentil and not menciona_salario and not re.search(
+        r"\b(mediana|percentil|percentis|p90|p95|p99)\b", norm
+    ):
+        return None
+
+    filtros_efetivos = dict(filtros) if filtros is not None else _extrair_filtros_pergunta(pergunta)
+    capital_nomeada = _detectar_capital_nomeada(norm)
+    ufs_comparadas = (
+        filtros_efetivos.get("ufs")
+        if isinstance(filtros_efetivos.get("ufs"), list) and len(filtros_efetivos["ufs"]) >= 2
+        else None
+    )
+    anos_comparados = (
+        filtros_efetivos.get("anos")
+        if isinstance(filtros_efetivos.get("anos"), list) and len(filtros_efetivos["anos"]) >= 2
+        else None
+    )
+
+    pediu_min = bool(re.search(r"\b(menor|menores|minimo|minima|piso|mais\s+baix[oa])\b", norm))
+    pediu_max = bool(re.search(r"\b(maior|maiores|maximo|maxima|teto|mais\s+alt[oa])\b", norm))
+    if pediu_min and not pediu_max:
+        foco = "minimo"
+    elif re.search(r"\b(mediana|mediano|medianos|p50)\b", norm) and not pediu_max and not pediu_min:
+        foco = "mediana"
+    elif pede_percentil and not pediu_max and not pediu_min:
+        foco = "percentil"
+    else:
+        foco = "maximo"
+
+    termo_ocupacao = _extrair_termo_ocupacao(pergunta)
+    agrupamento: str | None = None
+    agrupamento_label: str | None = None
+    if termo_ocupacao is None:
+        if _contem_termo(norm, TERMOS_DIMENSAO_OCUPACAO):
+            agrupamento = "codigo_cbo"
+            agrupamento_label = "Ocupação (CBO 2002)"
+        elif not filtros_efetivos.get("codigo_secao") and _contem_termo(
+            norm, ("setor", "setores", "secao", "secoes", "cnae", "ramo", "segmento")
+        ):
+            agrupamento = "codigo_secao"
+            agrupamento_label = "Seção CNAE"
+        elif not filtros_efetivos.get("sigla_uf") and (
+            ufs_comparadas or _contem_termo(norm, ("uf", "ufs", "estado", "estados"))
+        ):
+            agrupamento = "sigla_uf"
+            agrupamento_label = "UF"
+        elif not filtros_efetivos.get("ano") and (
+            anos_comparados or re.search(r"\b(por\s+ano|cada\s+ano|anos)\b", norm)
+        ):
+            agrupamento = "ano"
+            agrupamento_label = "Ano"
+
+    match_top = re.search(r"\btop\s*(\d{1,2})\b", norm) or re.search(
+        r"\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+"
+        r"(?:maiores|menores|profissoes|cargos|ocupacoes|setores|secoes|estados|ufs)\b",
+        norm,
+    )
+    limite: int | None = None
+    if match_top:
+        bruto_n = match_top.group(1)
+        limite = max(1, min(NUMEROS_POR_EXTENSO.get(bruto_n) or int(bruto_n), 25))
+
+    usar_is_capital = (
+        capital_nomeada is not None
+        and not ufs_comparadas
+        and agrupamento != "sigla_uf"
+        and not _contem_termo(norm, ("interior",))
+    )
+
+    return {
+        "foco": foco,
+        "agrupamento": agrupamento,
+        "agrupamento_label": agrupamento_label,
+        "limite": limite or (10 if agrupamento == "codigo_cbo" else 20),
+        "capital_nomeada": capital_nomeada[1] if usar_is_capital else None,
+        "usar_is_capital": usar_is_capital,
+        "termo_ocupacao": termo_ocupacao,
+    }
+
+
+def _gerar_sql_distribuicao_salarial(plano: dict[str, Any], filtros: dict[str, Any]) -> str:
+    """Compila SQL agregado na Gold para extremos (MAX/MIN válidos) e quantis (P10..P99) salariais."""
+    teto = _salario_maximo_valido()
+    agrupamento = plano.get("agrupamento")
+    foco = plano.get("foco", "maximo")
+    limite = int(plano.get("limite") or 10)
+
+    conds = [
+        "f.is_identificado",
+        "f.is_centro_oeste",
+        "f.ano between 2023 and 2026",
+        "f.saldo_movimentacao = 1",
+        "f.salario_valido",
+    ]
+    uf = filtros.get("sigla_uf") if filtros.get("sigla_uf") in ("DF", "GO", "MT", "MS") else None
+    ufs_lista = [u for u in (filtros.get("ufs") or []) if u in ("DF", "GO", "MT", "MS")]
+    ano = int(filtros["ano"]) if filtros.get("ano") and int(filtros["ano"]) in (2023, 2024, 2025, 2026) else None
+    anos_lista = [int(a) for a in (filtros.get("anos") or []) if int(a) in (2023, 2024, 2025, 2026)]
+    secao = str(filtros.get("codigo_secao") or "").upper()
+    if secao not in SECOES_CNAE_VALIDAS:
+        secao = ""
+    codigos_cbo = [str(c).zfill(6) for c in (filtros.get("codigos_cbo") or []) if str(c).strip()]
+    usar_capital = bool(plano.get("usar_is_capital"))
+
+    if uf:
+        conds.append(f"f.sigla_uf = '{uf}'")
+    elif ufs_lista:
+        lista_ufs = ", ".join(f"'{u}'" for u in ufs_lista)
+        conds.append(f"f.sigla_uf in ({lista_ufs})")
+    if ano:
+        conds.append(f"f.ano = {ano}")
+    elif anos_lista:
+        conds.append(f"f.ano in ({', '.join(str(a) for a in anos_lista)})")
+    if secao:
+        conds.append(f"f.codigo_secao = '{secao}'")
+    if usar_capital:
+        conds.append("f.is_capital")
+    if codigos_cbo:
+        lista_cbo = ", ".join(f"'{c}'" for c in codigos_cbo)
+        conds.append(f"f.codigo_cbo in ({lista_cbo})")
+
+    colunas_dist = (
+        "count(f.id_movimentacao) as qtd_salarios_validos,\n"
+        "        min(f.salario_mensal) as salario_minimo,\n"
+        "        quantile_cont(f.salario_mensal, 0.10) as salario_p10,\n"
+        "        quantile_cont(f.salario_mensal, 0.50) as salario_mediano,\n"
+        f"        {_m('salario_medio_admissao', 'evento')} as salario_medio_admissao,\n"
+        "        quantile_cont(f.salario_mensal, 0.90) as salario_p90,\n"
+        "        quantile_cont(f.salario_mensal, 0.95) as salario_p95,\n"
+        "        quantile_cont(f.salario_mensal, 0.99) as salario_p99,\n"
+        "        max(f.salario_mensal) as salario_maximo,\n"
+        f"        sum(case when f.salario_mensal >= {teto} then 1 else 0 end) as qtd_no_teto"
+    )
+
+    if agrupamento is None:
+        return f"""with base as (
+    select
+        1 as grupo,
+        {colunas_dist}
+    from gold.fct_movimentacao f
+    where {' and '.join(conds)}
+    group by 1
+    -- Como nos agrupamentos: com menos de 5 salários, MIN/MAX/quantis seriam individuais.
+    having count(f.id_movimentacao) >= 5
+)
+select
+    'Distribuição no recorte' as rotulo,
+    qtd_salarios_validos,
+    salario_minimo,
+    salario_p10,
+    salario_mediano,
+    salario_medio_admissao,
+    salario_p90,
+    salario_p95,
+    salario_p99,
+    salario_maximo,
+    qtd_no_teto
+from base"""
+
+    if agrupamento == "ano":
+        ordem_sql = "order by chave asc"
+    elif foco == "minimo":
+        ordem_sql = "order by salario_minimo asc, salario_mediano asc, qtd_salarios_validos desc, chave asc"
+    elif foco == "mediana":
+        ordem_sql = "order by salario_mediano desc, salario_medio_admissao desc, qtd_salarios_validos desc, chave asc"
+    elif foco == "percentil":
+        ordem_sql = "order by salario_p99 desc, salario_p95 desc, salario_mediano desc, chave asc"
+    else:
+        ordem_sql = "order by salario_maximo desc, salario_p99 desc, salario_mediano desc, chave asc"
+
+    if agrupamento == "codigo_cbo":
+        conds_cbo = conds + ["c.is_cadastro_oficial"]
+        return f"""with base as (
+    select
+        c.codigo_cbo as chave,
+        c.codigo_cbo || ' — ' || c.titulo_ocupacao as rotulo,
+        {colunas_dist}
+    from gold.fct_movimentacao f
+    join gold.dim_cbo c on f.codigo_cbo = c.codigo_cbo
+    where {' and '.join(conds_cbo)}
+    group by c.codigo_cbo, c.titulo_ocupacao
+    having count(f.id_movimentacao) >= 5
+)
+select
+    chave, rotulo, qtd_salarios_validos, salario_minimo, salario_p10,
+    salario_mediano, salario_medio_admissao, salario_p90, salario_p95,
+    salario_p99, salario_maximo, qtd_no_teto
+from base
+{ordem_sql}
+limit {limite}"""
+
+    if agrupamento == "codigo_secao":
+        conds_sec = conds + ["f.codigo_secao <> 'Z'"]
+        return f"""with base as (
+    select
+        f.codigo_secao as chave,
+        {colunas_dist}
+    from gold.fct_movimentacao f
+    where {' and '.join(conds_sec)}
+    group by f.codigo_secao
+    having count(f.id_movimentacao) >= 5
+), secoes as (
+    select distinct codigo_secao, descricao_secao from gold.dim_cnae
+)
+select
+    b.chave,
+    b.chave || ' — ' || coalesce(d.descricao_secao, b.chave) as rotulo,
+    b.qtd_salarios_validos, b.salario_minimo, b.salario_p10,
+    b.salario_mediano, b.salario_medio_admissao, b.salario_p90, b.salario_p95,
+    b.salario_p99, b.salario_maximo, b.qtd_no_teto
+from base b
+left join secoes d on b.chave = d.codigo_secao
+{ordem_sql}"""
+
+    if agrupamento == "sigla_uf":
+        chave_expr = "f.sigla_uf"
+    else:
+        chave_expr = "cast(f.ano as varchar)"
+
+    return f"""with base as (
+    select
+        {chave_expr} as chave,
+        {chave_expr} as rotulo,
+        {colunas_dist}
+    from gold.fct_movimentacao f
+    where {' and '.join(conds)}
+    group by 1, 2
+    having count(f.id_movimentacao) >= 5
+)
+select
+    chave, rotulo, qtd_salarios_validos, salario_minimo, salario_p10,
+    salario_mediano, salario_medio_admissao, salario_p90, salario_p95,
+    salario_p99, salario_maximo, qtd_no_teto
+from base
+{ordem_sql}"""
+
+
 def _gerar_sql_cbo(codigos_cbo: list[str], filtros: dict[str, Any]) -> str:
     lista_sql = ", ".join(f"'{c.zfill(6)}'" for c in codigos_cbo)
     clausulas_f = [
@@ -704,22 +1561,49 @@ def _gerar_sql_cbo(codigos_cbo: list[str], filtros: dict[str, Any]) -> str:
         clausulas_f.append(f"f.codigo_secao = '{str(filtros['codigo_secao']).upper()}'")
     cond_f = " and ".join(clausulas_f)
 
-    return f"""select
-    c.codigo_cbo,
-    c.titulo_ocupacao,
-    c.is_cadastro_oficial,
-    coalesce({_m('admissoes', 'evento')}, 0) as admissoes,
-    coalesce({_m('desligamentos', 'evento')}, 0) as desligamentos,
-    coalesce({_m('saldo', 'evento')}, 0) as saldo,
-    coalesce({_m('qtd_salarios_admissao', 'evento')}, 0) as qtd_salarios_admissao,
-    {_m('salario_medio_admissao', 'evento')} as salario_medio_admissao
-from gold.dim_cbo c
-left join gold.fct_movimentacao f
-    on c.codigo_cbo = f.codigo_cbo
-   and {cond_f}
-where c.codigo_cbo in ({lista_sql})
-group by c.codigo_cbo, c.titulo_ocupacao, c.is_cadastro_oficial
-order by admissoes desc, c.codigo_cbo asc"""
+    return f"""with resumo as (
+    select
+        c.codigo_cbo,
+        c.titulo_ocupacao,
+        c.is_cadastro_oficial,
+        coalesce({_m('admissoes', 'evento')}, 0) as admissoes,
+        coalesce({_m('desligamentos', 'evento')}, 0) as desligamentos,
+        coalesce({_m('saldo', 'evento')}, 0) as saldo,
+        coalesce({_m('qtd_salarios_admissao', 'evento')}, 0) as qtd_salarios_admissao,
+        {_m('salario_medio_admissao', 'evento')} as salario_medio_admissao
+    from gold.dim_cbo c
+    left join gold.fct_movimentacao f
+        on c.codigo_cbo = f.codigo_cbo
+       and {cond_f}
+    where c.codigo_cbo in ({lista_sql})
+    group by c.codigo_cbo, c.titulo_ocupacao, c.is_cadastro_oficial
+), salarios_cbo as (
+    select
+        f.codigo_cbo,
+        count(f.id_movimentacao) as qtd_sal_dist,
+        quantile_cont(f.salario_mensal, 0.50) as salario_mediano,
+        max(f.salario_mensal) as salario_maximo
+    from gold.fct_movimentacao f
+    where {cond_f}
+      and f.codigo_cbo in ({lista_sql})
+      and f.saldo_movimentacao = 1
+      and f.salario_valido
+    group by f.codigo_cbo
+)
+select
+    r.codigo_cbo,
+    r.titulo_ocupacao,
+    r.is_cadastro_oficial,
+    r.admissoes,
+    r.desligamentos,
+    r.saldo,
+    r.qtd_salarios_admissao,
+    r.salario_medio_admissao,
+    s.salario_mediano,
+    s.salario_maximo
+from resumo r
+left join salarios_cbo s on r.codigo_cbo = s.codigo_cbo
+order by r.admissoes desc, r.codigo_cbo asc"""
 
 
 def _detectar_violacao_ou_fora_escopo(pergunta: str) -> tuple[str | None, str | None]:
@@ -788,6 +1672,14 @@ def _detectar_violacao_ou_fora_escopo(pergunta: str) -> tuple[str | None, str | 
     return None, None
 
 
+def _tem_cargo_explicito_ou_cbo(pergunta: str) -> bool:
+    """Indica se a pergunta cita um código CBO de 6 dígitos ou um nome explícito de cargo."""
+    norm = normalizar_texto(pergunta)
+    if re.search(r"\b(?:cbo\s*)?\d{4}-?\d{2}\b", norm):
+        return True
+    return _contem_termo(norm, NOMES_CARGOS_EXPLICITOS)
+
+
 def _extrair_termo_ocupacao(pergunta: str) -> str | None:
     """Extrai o termo de cargo/ocupação quando a pergunta solicita indicadores ou filtro de profissão."""
     norm = normalizar_texto(pergunta)
@@ -797,48 +1689,94 @@ def _extrair_termo_ocupacao(pergunta: str) -> str | None:
     if m_cbo:
         return m_cbo.group(1)
 
-    gatilhos_ocupacao = (
-        "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes",
-        "cbo", "programador", "desenvolvedor", "engenheiro", "arquiteto", "medico", "medica",
-        "enfermeiro", "enfermeira", "tecnico de enfermagem", "dentista", "farmaceutico",
-        "psicologo", "nutricionista", "fisioterapeuta", "veterinario", "biomedico",
-        "motorista", "caminhoneiro", "carreteiro", "pedreiro", "servente", "carpinteiro",
-        "pintor", "vendedor", "vendedora", "balconista", "operador de caixa",
-        "caixa de supermercado", "telemarketing", "call center", "professor", "professora",
-        "professores", "docente", "advogado", "contador", "administrador", "gerente",
-        "diretor", "faxineiro", "auxiliar de limpeza", "vigilante", "porteiro", "cozinheiro",
-        "garcom", "trabalhador rural", "trabalhadores rurais", "rurais", "tratorista",
-        "boia fria", "agronomo", "eletricista",
-        "mecanico", "soldador", "almoxarife", "estoquista", "repositor", "auxiliar administrativo",
-        "assistente administrativo", "auxiliar de escritorio", "recepcionista", "secretaria",
-        "acougueiro", "padeiro", "motoboy", "cabeleireiro", "cuidador", "jornalista",
-        "designer", "cientista de dados", "analista de dados", "analista de sistemas",
-    )
-    if not _contem_termo(norm, gatilhos_ocupacao):
+    tem_cargo_explicito = _contem_termo(norm, NOMES_CARGOS_EXPLICITOS)
+    tem_dim_generica = _contem_termo(norm, TERMOS_DIMENSAO_OCUPACAO)
+    if not tem_cargo_explicito and not tem_dim_generica:
         return None
 
-    # Remove palavras de comando, eixos demográficos e recortes geográficos para isolar a profissão
+    # Quando a pergunta cita apenas a dimensão plural ("profissões", "cargos", "ocupações", "cbos")
+    # sem nome explícito de cargo e pede ranking/comparação/extremo/distribuição entre todas as ocupações,
+    # trata-se de ranking ou distribuição por CBO — jamais busca por uma única ocupação específica.
+    if not tem_cargo_explicito and re.search(r"\b(profissoes|cargos|ocupacoes|cbos)\b", norm):
+        if re.search(
+            r"\b(maior|maiores|menor|menores|melhor|melhores|pior|piores|mais|menos|top|ranking|rank|"
+            r"todas|todos|entre|compare|comparar|mediana|distribuicao|percentil|percentis|"
+            r"absolut[oa]s?|registrad[oa]s?|teto|piso|extremos?|contratam|demitem|pagam|ganham)\b",
+            norm,
+        ):
+            return None
+
+    # Remove palavras de comando, métricas, eixos demográficos e recortes geográficos para isolar a profissão
     remover = {
-        "qual", "quais", "quanto", "quantos", "quantas", "como", "esta", "estao",
+        "qual", "quais", "quanto", "quantos", "quantas", "como", "esta", "estao", "onde", "quem",
         "o", "a", "os", "as", "de", "do", "da", "dos", "das", "em", "no", "na",
-        "nos", "nas", "para", "por", "com", "e", "ou", "um", "uma", "uns", "umas",
-        "salario", "salarios", "medio", "medios",
-        "remuneracao", "media", "saldo", "liquido", "admissoes", "contratacoes",
-        "demissoes", "desligamentos", "movimentacoes", "empregos", "vagas", "indicadores",
+        "nos", "nas", "para", "por", "com", "sem", "sob", "sobre", "e", "ou", "um", "uma", "uns", "umas",
+        "que", "foi", "foram", "sao", "ser", "este", "neste", "nesta", "nesse", "nessa",
+        "quero", "queria", "gostaria", "preciso", "pode", "poderia", "saber", "ver",
+        "diga", "diz", "fale", "falar", "me", "lista", "traga", "trazer",
+        "busque", "buscar", "procure", "procurar", "encontre", "encontrar",
+        "descubra", "descobrir", "entender", "avaliar", "analise", "analisar",
+        "verifique", "verificar", "consulte", "consultar", "responda", "responder", "ache", "achar",
+        "todo", "toda", "todos", "todas", "cada", "qualquer", "algum", "alguma", "alguns", "algumas",
+        "outro", "outra", "outros", "outras", "dentre", "dentro", "fora", "aqui", "la",
+        "desse", "dessa", "desses", "dessas", "deste", "desta", "destes", "destas", "nesses", "nessas",
+        "nao", "sim", "so", "apenas", "somente", "ja", "ainda", "muito", "muita", "muitos", "muitas",
+        "pouco", "pouca", "poucos", "poucas", "mesmo", "mesma", "ate", "desde", "durante", "contra",
+        "eu", "voce", "vc", "acha", "pra", "pro", "pros", "pras", "isso", "isto", "aquilo",
+        "salario", "salarios", "medio", "medios", "media", "medias",
+        "remuneracao", "remuneracoes", "renda", "saldo", "saldos", "liquido", "liquidos", "liquida", "liquidas",
+        "real", "reais", "bruto", "brutos", "individual", "individuais", "isolado", "isolados",
+        "exato", "exatos", "absoluto", "absolutos", "absoluta", "absolutas",
+        "registrado", "registrados", "registrada", "registradas", "declarado", "declarados",
+        "efetivo", "efetivos", "teto", "piso", "extremo", "extremos", "extrema", "extremas",
+        "valor", "valores", "mediana", "mediano", "medianos", "percentil", "percentis",
+        "quantil", "quantis", "quartil", "quartis", "distribuicao",
+        "p10", "p25", "p50", "p75", "p90", "p95", "p99", "max", "min",
+        "valido", "validos", "valida", "validas", "inicial", "iniciais",
+        "mercado", "formal", "base", "dados", "caged", "metra", "nacional", "brasil",
+        "admissoes", "admissao", "admitidos", "admitidas", "admitiu", "admitiram",
+        "contratacoes", "contratacao", "contratou", "contrataram", "contrata", "contratam",
+        "contratado", "contratada", "contratados", "contratadas", "contratar",
+        "demissoes", "demissao", "demitiu", "demitiram", "demite", "demitem",
+        "demitido", "demitida", "demitidos", "demitidas", "demitir",
+        "desligamentos", "desligamento", "desligados", "desligadas",
+        "movimentacoes", "emprego", "empregos", "vaga", "vagas", "postos", "indicadores",
+        "criados", "gerados", "criou", "gerou", "geracao", "criacao", "cresce", "cresceu", "cresceram", "crescimento", "expansao",
         "centro", "oeste", "distrito", "federal", "goias", "mato", "grosso", "sul",
-        "df", "go", "mt", "ms", "2023", "2024", "2025", "2026", "ocupacao", "ocupacoes",
-        "cargo", "cargos", "profissao", "profissoes", "cbo", "ganha", "recebe", "tem",
-        "teve", "houve", "diferenca", "diferencas", "salarial", "salariais", "entre",
+        "brasilia", "goiania", "cuiaba", "campo", "grande", "regiao",
+        "estado", "estados", "uf", "ufs", "cidade", "cidades", "municipio", "municipios",
+        "df", "go", "mt", "ms", "2023", "2024", "2025", "2026",
+        "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes", "cbo", "cbos",
+        "profissionais", "pessoas",
+        "paga", "pagam", "pagou", "pagar", "pago", "pagos", "pagas",
+        "ganha", "ganham", "ganho", "ganhar", "ganhando", "recebe", "recebem", "recebeu", "recebendo",
+        "tem", "teve", "houve", "diferenca", "diferencas", "salarial", "salariais", "entre",
+        "maior", "maiores", "menor", "menores", "maximo", "maxima", "maximos", "maximas",
+        "minimo", "minima", "minimos", "minimas", "melhor", "melhores", "pior", "piores",
+        "mais", "menos", "bem", "alto", "alta", "altos", "altas", "baixo", "baixa", "baixos", "baixas",
+        "top", "ranking", "rank", "ordene", "ordenar", "classificacao", "lider", "lidera", "pico", "recorde",
+        "compare", "comparar", "comparacao", "comparativo", "vs", "versus",
+        "evolucao", "evoluiu", "serie", "historico", "tendencia", "total", "soma", "somam",
+        "mostre", "mostrar", "informe", "informar", "liste", "listar", "calcule", "calcular", "exiba",
         "homem", "mulher", "homens", "mulheres", "sexo", "genero", "masculino", "feminino",
-        "raca", "cor", "branca", "preta", "parda", "indigena", "amarela", "negros",
-        "negras", "pardos", "pardas", "escolaridade", "instrucao", "grau", "impacta",
-        "impacto", "idade", "faixa", "etaria", "capital", "capitais", "interior",
-        "sazonalidade", "sazonal", "meses", "ano", "anos", "mensal", "anual", "ao",
-        "longo", "rotatividade", "turnover", "setor", "setores", "economico", "economicos",
-        "cnae", "secao", "ultimos", "12", "mais", "contratou", "demitiu", "existe",
-        "praticam", "baixos", "perfil", "sociodemografico", "demografico", "nivel", "abaixo",
+        "raca", "racas", "cor", "etnia", "branco", "branca", "brancos", "brancas",
+        "preto", "preta", "pretos", "pretas", "pardo", "parda", "pardos", "pardas",
+        "negro", "negra", "negros", "negras", "indigena", "indigenas", "amarelo", "amarela", "amarelos", "amarelas",
+        "escolaridade", "instrucao", "grau", "formacao", "ensino", "superior", "fundamental",
+        "completo", "incompleto", "mestrado", "doutorado", "graduacao", "analfabeto",
+        "impacta", "impacto", "idade", "idades", "faixa", "faixas", "etaria", "etarias", "jovens", "idosos",
+        "capital", "capitais", "interior", "sazonalidade", "sazonal", "mes", "meses",
+        "competencia", "competencias", "ano", "anos", "mensal", "anual", "ao", "longo",
+        "rotatividade", "turnover", "taxa", "indice", "fluxos", "pareados",
+        "setor", "setores", "economico", "economicos", "cnae", "secao", "secoes", "ramo", "segmento",
+        "ultimos", "ultimas", "primeiro", "primeira", "primeiros", "primeiras", "principal", "principais",
+        "12", "existe", "praticam", "perfil", "sociodemografico", "demografico", "nivel", "abaixo",
+        "dois", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
     }
-    tokens_restantes = [t for t in norm.split() if t not in remover]
+    tokens_restantes = [
+        t for t in norm.split()
+        if t not in remover and not (t.isdigit() and len(t) != 6)
+    ]
     if not tokens_restantes:
         return None
     return " ".join(tokens_restantes)
@@ -879,12 +1817,11 @@ class AssistenteTextToSQL:
         ):
             return "p2_sazonalidade"
 
-        # P4: Rotatividade / Turnover / Equilíbrio de Fluxos Pareados e Correlação com Salário
+        # P4: Relação / correlação entre rotatividade e salário
         if _contem_termo(
             norm,
             (
-                "rotatividade", "turnover", "fluxos pareados", "equilibrio dos fluxos",
-                "correlacao", "pearson", "praticam salarios", "salarios mais baixos",
+                "correlacao", "pearson", "praticam salarios", "praticam salarios medios", "relacao entre",
             ),
         ):
             return "p4_fluxos_salarios"
@@ -893,29 +1830,44 @@ class AssistenteTextToSQL:
         if _contem_termo(
             norm,
             (
-                "idade", "sociodemografico", "demografico", "perfil", "genero", "sexo",
-                "raca", "racas", "raca cor", "por cor", "cor ou raca",
-                "escolaridade", "grau de instrucao", "faixa etaria",
+                "idade", "idades", "sociodemografico", "demografico", "perfil", "genero", "sexo",
+                "faixa etaria", "faixas etarias", "etaria", "jovens", "idosos",
                 "mulheres", "homens", "homem", "mulher", "masculino", "feminino",
-                "negras", "negros", "pardas", "pardos", "branca", "preta", "indigenas",
-                "mestrado", "doutorado", "ensino medio", "superior completo",
+                *TERMOS_RACA_PERFIL,
+                *TERMOS_ESCOLARIDADE_PERFIL,
             ),
         ):
             return "p5_perfil_remuneracao"
 
+        # P1 explícita: janela de 12 meses ou ranking duplo de admissões
+        if _contem_termo(norm, ("ultimos 12 meses", "ranking de admissoes")):
+            return "p1_setores_df"
+
+        # Extremos salariais (MAX/MIN válidos) e distribuição (mediana, P90/P95/P99) sobre a Gold
+        if _detectar_distribuicao_salarial(pergunta) is not None:
+            return "distribuicao_salarial"
+
+        # Consulta por Ocupação / Cargo específico (CBO 2002 via Busca Semântica)
+        if _extrair_termo_ocupacao(pergunta) is not None:
+            return "cbo_ocupacao"
+
+        # Consulta livre governada pela camada semântica (metricas.yml + ranking oficial por CBO)
+        if planejar_consulta_semantica(pergunta) is not None:
+            return "consulta_semantica"
+
+        # P4 (rotatividade geral sem superlativo/operação semântica)
+        if _contem_termo(
+            norm,
+            ("rotatividade", "turnover", "fluxos pareados", "equilibrio dos fluxos", "salarios mais baixos"),
+        ):
+            return "p4_fluxos_salarios"
+
         # P1: Ranking de setores econômicos (CNAE) no DF / últimos 12 meses
         if _contem_termo(
             norm,
-            (
-                "setor", "setores", "cnae", "secao", "ultimos 12 meses",
-                "mais contratou", "mais demitiu", "ranking de admissoes",
-            ),
+            ("setor", "setores", "cnae", "secao", "mais contratou", "mais demitiu"),
         ):
             return "p1_setores_df"
-
-        # Consulta por Ocupação / Cargo (CBO 2002 via Busca Semântica)
-        if _extrair_termo_ocupacao(pergunta) is not None:
-            return "cbo_ocupacao"
 
         return "nao_suportada"
 
@@ -982,15 +1934,86 @@ class AssistenteTextToSQL:
             filtros["codigo_secao"] = str(codigo_secao_override).upper()
 
         ocupacoes_resolvidas: list[dict[str, Any]] = []
+        resultados_cbo_pre: list[Any] | None = None
+        plano_semantico: dict[str, Any] | None = None
 
-        # Se a consulta for analítica (P1 a P5) e contiver um cargo/profissão (na pergunta ou no filtro UI),
-        # resolve os códigos CBO via busca semântica para aplicar o drill-down por cargo!
-        if intencao in (
-            "p1_setores_df",
-            "p2_sazonalidade",
-            "p3_capitais_interior",
-            "p4_fluxos_salarios",
-            "p5_perfil_remuneracao",
+        # Salvaguarda de confiança para cbo_ocupacao implícita (evita retornar ocupação aleatória com ~20%):
+        # se não há código CBO nem nome explícito de cargo e o score top-1 ficar abaixo do limiar, redireciona
+        # para consulta_semantica quando aplicável ou recusa com transparência.
+        if (
+            intencao == "cbo_ocupacao"
+            and not codigos_cbo_override
+            and not (filtro_cargo or "").strip()
+        ):
+            termo_pre = _extrair_termo_ocupacao(texto) or texto
+            indice_pre = self._obter_indice(conn)
+            resultados_cbo_pre = indice_pre.buscar_semantico(termo_pre, top_k=top_k_cbo, apenas_oficiais=True)
+            if not resultados_cbo_pre:
+                resultados_cbo_pre = indice_pre.buscar_semantico(termo_pre, top_k=top_k_cbo, apenas_oficiais=False)
+            if not _tem_cargo_explicito_ou_cbo(texto) and (
+                not resultados_cbo_pre or resultados_cbo_pre[0].score < SCORE_MINIMO_OCUPACAO_IMPLICITA
+            ):
+                plano_fallback = planejar_consulta_semantica(texto, filtros)
+                if plano_fallback is not None:
+                    intencao = "consulta_semantica"
+                    plano_semantico = plano_fallback
+                    resultados_cbo_pre = None
+                else:
+                    return RespostaTextToSQL(
+                        pergunta_original=texto,
+                        suportada=False,
+                        intencao="nao_suportada",
+                        titulo_intencao="Ocupação CBO não identificada com confiança mínima",
+                        filtros_aplicados=filtros,
+                        formula_metrica="N/A",
+                        ressalva_metodologica=(
+                            f"Nenhuma ocupação CBO atingiu o limiar mínimo de similaridade "
+                            f"({int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%) para o termo '{termo_pre}'."
+                        ),
+                        sql_gerado="",
+                        colunas=[],
+                        linhas=[],
+                        ocupacoes_resolvidas=[],
+                        motivo_recusa=(
+                            f"Não foi possível associar '{termo_pre}' com segurança a uma ocupação CBO 2002. "
+                            "Informe o nome do cargo (ex.: programador, enfermeiro, professor), o código CBO de "
+                            "6 dígitos ou peça um ranking geral (ex.: 'Qual profissão paga mais?')."
+                        ),
+                    )
+
+        # Se a consulta for analítica (P1 a P5, distribuicao_salarial ou consulta_semantica com filtro de cargo),
+        # resolve os códigos CBO via busca semântica para aplicar o drill-down por cargo.
+        plano_distribuicao = (
+            _detectar_distribuicao_salarial(texto, filtros) if intencao == "distribuicao_salarial" else None
+        )
+        if intencao == "consulta_semantica" and plano_semantico is None:
+            plano_semantico = planejar_consulta_semantica(texto, filtros)
+
+        if (
+            intencao
+            in (
+                "p1_setores_df",
+                "p2_sazonalidade",
+                "p3_capitais_interior",
+                "p4_fluxos_salarios",
+                "p5_perfil_remuneracao",
+            )
+            or (
+                intencao == "consulta_semantica"
+                and plano_semantico is not None
+                and plano_semantico["dimensao"] != "codigo_cbo"
+                and (codigos_cbo_override or (filtro_cargo or "").strip())
+            )
+            or (
+                intencao == "distribuicao_salarial"
+                and plano_distribuicao is not None
+                and plano_distribuicao["agrupamento"] != "codigo_cbo"
+                and (
+                    codigos_cbo_override
+                    or (filtro_cargo or "").strip()
+                    or plano_distribuicao.get("termo_ocupacao")
+                )
+            )
         ):
             termo_cbo_composto = (filtro_cargo or "").strip() or _extrair_termo_ocupacao(texto)
             if codigos_cbo_override:
@@ -1091,6 +2114,133 @@ class AssistenteTextToSQL:
                 "Análise descritiva sobre eventos formais registrados; não mede identidade de gênero autodeclarada "
                 "além do cadastro CAGED nem estima probabilidade individual de recolocação."
             )
+        elif intencao == "distribuicao_salarial" and plano_distribuicao is not None:
+            teto = _salario_maximo_valido()
+            foco = plano_distribuicao["foco"]
+            agrupamento = plano_distribuicao["agrupamento"]
+            agrupamento_label = plano_distribuicao["agrupamento_label"]
+            if plano_distribuicao.get("usar_is_capital"):
+                filtros["is_capital"] = True
+                filtros["capital_nomeada"] = plano_distribuicao["capital_nomeada"]
+            filtros["foco_distribuicao"] = foco
+            filtros["agrupamento_distribuicao"] = agrupamento
+            filtros["label_dimensao"] = agrupamento_label
+            filtros["teto_salario_valido"] = teto
+
+            sql = _gerar_sql_distribuicao_salarial(plano_distribuicao, filtros)
+            recorte_partes = [
+                f"{plano_distribuicao['capital_nomeada']} ({filtros['sigla_uf']})"
+                if plano_distribuicao.get("capital_nomeada")
+                else (
+                    " vs. ".join(filtros["ufs"])
+                    if filtros.get("ufs")
+                    else filtros.get("sigla_uf", "Centro-Oeste")
+                ),
+                f"Ano {filtros['ano']}"
+                if filtros.get("ano")
+                else (
+                    f"Anos {' e '.join(str(a) for a in filtros['anos'])}"
+                    if filtros.get("anos")
+                    else "2023–2026"
+                ),
+                f"Seção {filtros['codigo_secao']}" if filtros.get("codigo_secao") else None,
+            ]
+            recorte_str = " · ".join(p for p in recorte_partes if p)
+            por_dim = f" por {agrupamento_label}" if agrupamento_label else ""
+            if foco == "minimo":
+                prefixo_dist = "Menor Salário Válido (MIN) e Distribuição Salarial"
+            elif foco == "mediana":
+                prefixo_dist = "Mediana (P50) e Distribuição Salarial"
+            elif foco == "percentil":
+                prefixo_dist = "Distribuição e Percentis Salariais (P10–P99)"
+            else:
+                prefixo_dist = "Maior Salário Válido (MAX) e Distribuição Salarial"
+            titulo = f"{prefixo_dist}{por_dim} ({recorte_str}){sufixo_cargo}"
+            formula = (
+                "MIN(salario_mensal), QUANTILE_CONT(salario_mensal, 0.10/0.50/0.90/0.95/0.99), "
+                f"MAX(salario_mensal) e salario_medio_admissao = {_m('salario_medio_admissao', 'evento')} "
+                "sobre admissões com salário válido (0 < salario_mensal <= metra_salario_maximo_valido)."
+            )
+            teto_fmt = f"R$ {teto:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+            ressalva = (
+                f"Agregação estatística pura sobre gold.fct_movimentacao (zero registros individuais expostos — LGPD). "
+                f"A camada Silver aplica teto de saneamento de {teto_fmt} (variável metra_salario_maximo_valido) "
+                "para descartar erros de digitação de casa decimal no CAGED bruto (que chegam a trilhões de reais). "
+                "Mesmo dentro do teto, valores isolados extremos podem refletir erros de preenchimento — por isso "
+                "P95, P99, Mediana (P50) e Média por grupo complementam o MAX na leitura do topo real do mercado."
+            )
+            if agrupamento:
+                ressalva += " Grupos exibidos exigem pelo menos 5 salários válidos (governança estatística)."
+        elif intencao == "consulta_semantica" and plano_semantico is not None:
+            metrica = plano_semantico["metrica"]
+            operacao = plano_semantico["operacao"]
+            dim = plano_semantico["dimensao"]
+            dim_label = plano_semantico["dimensao_label"]
+            if plano_semantico.get("usar_is_capital"):
+                filtros["is_capital"] = True
+                filtros["capital_nomeada"] = plano_semantico["capital_nomeada"]
+            filtros["metrica_semantica"] = metrica.nome
+            filtros["titulo_metrica"] = metrica.label
+            filtros["formato_metrica"] = metrica.formato
+            filtros["operacao_semantica"] = operacao["tipo"]
+            filtros["direcao_semantica"] = operacao.get("direcao", "desc")
+            filtros["dimensao_semantica"] = dim
+            filtros["label_dimensao"] = dim_label
+            filtros["comparativo_multi_metrica"] = bool(plano_semantico.get("comparativo_multi_metrica"))
+            filtros["dimensao_implicita"] = bool(plano_semantico.get("dimensao_implicita"))
+
+            sql = _gerar_sql_consulta_semantica(plano_semantico, filtros)
+            recorte_partes = [
+                f"{plano_semantico['capital_nomeada']} ({filtros['sigla_uf']})"
+                if plano_semantico.get("capital_nomeada")
+                else (
+                    " vs. ".join(filtros["ufs"])
+                    if filtros.get("ufs")
+                    else filtros.get("sigla_uf", "Centro-Oeste")
+                ),
+                f"Ano {filtros['ano']}"
+                if filtros.get("ano")
+                else (
+                    f"Anos {' e '.join(str(a) for a in filtros['anos'])}"
+                    if filtros.get("anos")
+                    else "2023–2026"
+                ),
+                f"Seção {filtros['codigo_secao']}" if filtros.get("codigo_secao") else None,
+            ]
+            recorte_str = " · ".join(p for p in recorte_partes if p)
+            por_dim = f" por {dim_label}" if dim_label else ""
+            if operacao["tipo"] == "total":
+                titulo = f"{metrica.label} ({recorte_str}){sufixo_cargo}"
+            elif operacao["tipo"] == "serie":
+                prefixo = "Comparação de " if operacao.get("comparativo_anos") else "Evolução de "
+                titulo = f"{prefixo}{metrica.label}{por_dim} ({recorte_str}){sufixo_cargo}"
+            elif plano_semantico.get("comparativo_multi_metrica") and (operacao.get("comparar") or operacao.get("comparativo_ufs")):
+                titulo = f"Comparação{por_dim} ({recorte_str}){sufixo_cargo}"
+            else:
+                contagem = metrica.nome in ("admissoes", "desligamentos")
+                adj = ("Menos" if contagem else "Menor") if operacao.get("direcao") == "asc" else ("Mais" if contagem else "Maior")
+                titulo = f"{'Ranking de' if operacao.get('completo') else adj} {metrica.label}{por_dim} ({recorte_str}){sufixo_cargo}"
+
+            formula = (
+                f"{metrica.nome} = {_m(metrica.nome, 'evento' if dim == 'codigo_cbo' else 'agregado')} "
+                f"(definida em dbt_metra/models/semantic/metricas.yml)."
+            )
+            notas_ressalva = [metrica.ressalva] if metrica.ressalva else []
+            if dim == "codigo_cbo":
+                notas_ressalva.append(
+                    "Ranking restrito a ocupações CBO 2002 oficiais (is_cadastro_oficial = TRUE) "
+                    "com pelo menos 5 registros válidos no recorte (governança estatística e LGPD)."
+                )
+            if plano_semantico.get("municipio_agrupado_uf"):
+                notas_ressalva.append(
+                    "O recorte geográfico agregado agrupa por UF (com Capital vs. Interior disponível em P3)."
+                )
+            if metrica.nome == "salario_medio_admissao" and operacao["tipo"] == "ranking" and plano_semantico.get("dimensao_implicita"):
+                notas_ressalva.append(
+                    "Salários individuais isolados não são exibidos (LGPD); o ranking apresenta médias "
+                    "ponderadas de grupos (por seção CNAE, ou por ocupação CBO quando perguntado por 'profissão'/'cargo')."
+                )
+            ressalva = " ".join(notas_ressalva) or "Métricas compiladas diretamente da camada semântica Gold."
         elif intencao == "cbo_ocupacao":
             termo_cbo = (filtro_cargo or "").strip() or _extrair_termo_ocupacao(texto) or texto
             indice = self._obter_indice(conn)
@@ -1113,7 +2263,11 @@ class AssistenteTextToSQL:
                     for c in cods_limpos
                 ]
             else:
-                resultados_cbo = indice.buscar_semantico(termo_cbo, top_k=top_k_cbo, apenas_oficiais=True)
+                resultados_cbo = (
+                    resultados_cbo_pre
+                    if resultados_cbo_pre is not None
+                    else indice.buscar_semantico(termo_cbo, top_k=top_k_cbo, apenas_oficiais=True)
+                )
                 if not resultados_cbo:
                     resultados_cbo = indice.buscar_semantico(termo_cbo, top_k=top_k_cbo, apenas_oficiais=False)
                 if not resultados_cbo:
