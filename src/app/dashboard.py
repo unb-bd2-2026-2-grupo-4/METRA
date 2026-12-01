@@ -263,13 +263,13 @@ SUGESTOES_PROFISSOES = [
 ]
 
 PERGUNTAS_EXEMPLO = [
-    ("Maior salário", "Qual o maior salário?"),
+    ("Maior salário (setores)", "Qual o maior salário?"),
+    ("Maior salário absoluto (MAX)", "Qual o maior salário absoluto?"),
     ("Profissão mais bem paga", "Qual profissão paga mais no Centro-Oeste?"),
     ("Desenvolvedor no DF", "Qual o salário médio de desenvolvedor no DF?"),
     ("Compare DF e GO", "Compare DF e GO"),
     ("Tendência salarial", "O salário subiu ou caiu?"),
     ("P5 · Homens vs. Mulheres", "Qual a diferença salarial entre homens e mulheres?"),
-    ("P5 · Ensino superior", "Qual o salário médio de quem tem ensino superior?"),
     ("Teste LGPD (bloqueio)", "Liste o CPF e o salário de cada trabalhador"),
 ]
 
@@ -1195,6 +1195,8 @@ def renderizar_resposta_geral(
         )
         if nova_resp is not None:
             resposta_auditoria = nova_resp
+    elif resposta.intencao == "distribuicao_salarial":
+        render_distribuicao_salarial(df_bruto, resposta)
     elif resposta.intencao == "consulta_semantica":
         render_consulta_semantica(df_bruto, resposta)
     elif resposta.intencao == "cbo_ocupacao":
@@ -1211,6 +1213,137 @@ def _formatar_valor_metrica_semantica(valor: Any, formato: str, nome_metrica: st
     if formato == "percentual":
         return fmt_pct(valor)
     return fmt_int(valor, com_sinal=(nome_metrica == "saldo"))
+
+
+def render_distribuicao_salarial(df_bruto: pd.DataFrame, resposta: RespostaTextToSQL) -> None:
+    """Renderiza extremos salariais (MAX/MIN válidos) e distribuição por percentis (P10..P99)."""
+    filtros = resposta.filtros_aplicados or {}
+    foco = str(filtros.get("foco_distribuicao") or "maximo")
+    label_dim = str(filtros.get("label_dimensao") or "Grupo")
+    teto = filtros.get("teto_salario_valido")
+
+    st.markdown(f"#### {resposta.titulo_intencao}")
+    if resposta.ressalva_metodologica:
+        st.caption(resposta.ressalva_metodologica)
+
+    if len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+        row = df_bruto.iloc[0]
+        qtd_teto = int(row.get("qtd_no_teto") or 0) if "qtd_no_teto" in df_bruto.columns else 0
+        sub_max = (
+            f"{fmt_int(qtd_teto)} registro(s) no teto Silver ({fmt_moeda(teto)})"
+            if (teto and qtd_teto > 0)
+            else f"Teto de saneamento Silver: {fmt_moeda(teto)}" if teto else "Agregação sobre admissões válidas"
+        )
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            render_kpi("Maior salário válido (MAX)", fmt_moeda(row.get("salario_maximo")), sub_max)
+        with c2:
+            render_kpi(
+                "Percentil 99 (P99)",
+                fmt_moeda(row.get("salario_p99")),
+                f"P95: {fmt_moeda(row.get('salario_p95'))} · P90: {fmt_moeda(row.get('salario_p90'))}",
+            )
+        with c3:
+            render_kpi(
+                "Mediana (P50)",
+                fmt_moeda(row.get("salario_mediano")),
+                f"P10: {fmt_moeda(row.get('salario_p10'))} · Mín: {fmt_moeda(row.get('salario_minimo'))}",
+            )
+        with c4:
+            render_kpi(
+                "Média ponderada",
+                fmt_moeda(row.get("salario_medio_admissao")),
+                f"n = {fmt_int(row.get('qtd_salarios_validos'))} salários válidos",
+            )
+
+        st.write("")
+        pontos_graf = [
+            ("1 · Mínimo", row.get("salario_minimo")),
+            ("2 · P10", row.get("salario_p10")),
+            ("3 · Mediana (P50)", row.get("salario_mediano")),
+            ("4 · Média", row.get("salario_medio_admissao")),
+            ("5 · P90", row.get("salario_p90")),
+            ("6 · P95", row.get("salario_p95")),
+            ("7 · P99", row.get("salario_p99")),
+        ]
+        df_curve = pd.DataFrame(
+            [
+                {"Faixa": nome, "Salário (R$)": float(val)}
+                for nome, val in pontos_graf
+                if val is not None and not pd.isna(val)
+            ]
+        )
+        c_chart, c_table = st.columns([1, 1])
+        with c_chart:
+            st.markdown("**Curva de distribuição salarial (Mínimo ao P99)**")
+            if not df_curve.empty:
+                st.bar_chart(df_curve.set_index("Faixa")[["Salário (R$)"]], height=280)
+                st.caption(
+                    f"O gráfico vai até o P99 ({fmt_moeda(row.get('salario_p99'))}) para preservar a legibilidade; "
+                    f"o extremo MAX válido é {fmt_moeda(row.get('salario_maximo'))}."
+                )
+        with c_table:
+            st.markdown("**Resumo estatístico completo (LGPD — agregado)**")
+            df_tab = pd.DataFrame([
+                {"Estatística": "Mínimo válido (MIN)", "Valor": fmt_moeda(row.get("salario_minimo"))},
+                {"Estatística": "Percentil 10 (P10)", "Valor": fmt_moeda(row.get("salario_p10"))},
+                {"Estatística": "Mediana (P50)", "Valor": fmt_moeda(row.get("salario_mediano"))},
+                {"Estatística": "Média ponderada", "Valor": fmt_moeda(row.get("salario_medio_admissao"))},
+                {"Estatística": "Percentil 90 (P90)", "Valor": fmt_moeda(row.get("salario_p90"))},
+                {"Estatística": "Percentil 95 (P95)", "Valor": fmt_moeda(row.get("salario_p95"))},
+                {"Estatística": "Percentil 99 (P99)", "Valor": fmt_moeda(row.get("salario_p99"))},
+                {"Estatística": "Máximo válido (MAX)", "Valor": fmt_moeda(row.get("salario_maximo"))},
+                {"Estatística": "Salários válidos (n)", "Valor": fmt_int(row.get("qtd_salarios_validos"))},
+            ])
+            st.dataframe(df_tab, hide_index=True, height=345)
+        return
+
+    col_principal, label_principal = {
+        "minimo": ("salario_minimo", "Menor salário válido (MIN)"),
+        "mediana": ("salario_mediano", "Mediana (P50)"),
+        "percentil": ("salario_p99", "Percentil 99 (P99)"),
+    }.get(foco, ("salario_maximo", "Maior salário válido (MAX)"))
+
+    primeiro = df_bruto.iloc[0]
+    segundo = df_bruto.iloc[1] if len(df_bruto) > 1 else None
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        render_kpi(
+            f"1º · {label_principal}",
+            fmt_moeda(primeiro.get(col_principal)),
+            f"{str(primeiro['rotulo'])[:44]} (P99: {fmt_moeda(primeiro.get('salario_p99'))})",
+        )
+    with c2:
+        if segundo is not None:
+            render_kpi(
+                f"2º · {label_principal}",
+                fmt_moeda(segundo.get(col_principal)),
+                f"{str(segundo['rotulo'])[:44]} (P99: {fmt_moeda(segundo.get('salario_p99'))})",
+            )
+        else:
+            render_kpi("Mediana (1º)", fmt_moeda(primeiro.get("salario_mediano")), f"n = {fmt_int(primeiro.get('qtd_salarios_validos'))}")
+    with c3:
+        render_kpi("Grupos exibidos", fmt_int(len(df_bruto)), f"Dimensão: {label_dim} (n >= 5)")
+
+    st.write("")
+    if len(df_bruto) >= 2 and col_principal in df_bruto.columns:
+        df_plot = df_bruto.copy()
+        df_plot["_label"] = df_plot["rotulo"].astype(str).str.slice(0, 38)
+        df_plot["_valor"] = pd.to_numeric(df_plot[col_principal], errors="coerce")
+        st.bar_chart(df_plot.set_index("_label")[["_valor"]].rename(columns={"_valor": label_principal}), height=280)
+
+    st.write("")
+    df_tab = pd.DataFrame({
+        label_dim: df_bruto["rotulo"],
+        "Máx. válido (MAX)": df_bruto["salario_maximo"].map(fmt_moeda),
+        "P99": df_bruto["salario_p99"].map(fmt_moeda),
+        "P95": df_bruto["salario_p95"].map(fmt_moeda),
+        "Mediana (P50)": df_bruto["salario_mediano"].map(fmt_moeda),
+        "Média": df_bruto["salario_medio_admissao"].map(fmt_moeda),
+        "Mín. (MIN)": df_bruto["salario_minimo"].map(fmt_moeda),
+        "Salários válidos": df_bruto["qtd_salarios_validos"].map(fmt_int),
+    })
+    st.dataframe(df_tab, hide_index=True)
 
 
 def render_consulta_semantica(df_bruto: pd.DataFrame, resposta: RespostaTextToSQL) -> None:
@@ -1295,15 +1428,20 @@ def render_consulta_semantica(df_bruto: pd.DataFrame, resposta: RespostaTextToSQ
                 )
 
     st.write("")
-    df_tab = pd.DataFrame({
+    colunas_tab: dict[str, Any] = {
         label_dim: df_bruto["rotulo"],
         "Admissões": df_bruto["admissoes"].map(fmt_int),
         "Desligamentos": df_bruto["desligamentos"].map(fmt_int),
         "Saldo líquido": df_bruto["saldo"].map(lambda v: fmt_int(v, True)),
         "Salário médio": df_bruto["salario_medio_admissao"].map(fmt_moeda),
-        "Salários válidos": df_bruto["qtd_salarios_admissao"].map(fmt_int),
-        "Índice fluxos": df_bruto["indice_fluxos_pareados_pct"].map(fmt_pct),
-    })
+    }
+    if "salario_mediano" in df_bruto.columns:
+        colunas_tab["Mediana (P50)"] = df_bruto["salario_mediano"].map(fmt_moeda)
+    if "salario_maximo" in df_bruto.columns:
+        colunas_tab["Máx. válido"] = df_bruto["salario_maximo"].map(fmt_moeda)
+    colunas_tab["Salários válidos"] = df_bruto["qtd_salarios_admissao"].map(fmt_int)
+    colunas_tab["Índice fluxos"] = df_bruto["indice_fluxos_pareados_pct"].map(fmt_pct)
+    df_tab = pd.DataFrame(colunas_tab)
     st.dataframe(df_tab, hide_index=True)
 
 
@@ -1315,9 +1453,16 @@ def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
 
     st.markdown(f"#### Ocupação: {lider['codigo_cbo']} — {lider['titulo_ocupacao']}")
 
+    sub_sal = "Ocupação principal"
+    if "salario_mediano" in df_bruto.columns and "salario_maximo" in df_bruto.columns:
+        med_v = lider.get("salario_mediano")
+        max_v = lider.get("salario_maximo")
+        if med_v is not None and not pd.isna(med_v) and max_v is not None and not pd.isna(max_v):
+            sub_sal = f"Mediana: {fmt_moeda(med_v)} · Máx: {fmt_moeda(max_v)}"
+
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        render_kpi("Salário médio inicial", fmt_moeda(lider["salario_medio_admissao"]), "Ocupação principal")
+        render_kpi("Salário médio inicial", fmt_moeda(lider["salario_medio_admissao"]), sub_sal)
     with c2:
         render_kpi("Admissões", fmt_int(tot_adm), "Total no grupo")
     with c3:
@@ -1326,14 +1471,19 @@ def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
         render_kpi("Saldo líquido", fmt_int(tot_saldo, True), "Variação de vínculos")
 
     st.write("")
-    df_cbo_tab = pd.DataFrame({
+    colunas_cbo: dict[str, Any] = {
         "Código CBO": df_bruto["codigo_cbo"],
         "Título oficial (MTE)": df_bruto["titulo_ocupacao"],
         "Admissões": df_bruto["admissoes"].map(fmt_int),
         "Desligamentos": df_bruto["desligamentos"].map(fmt_int),
         "Saldo": df_bruto["saldo"].map(lambda v: fmt_int(v, True)),
         "Salário médio": df_bruto["salario_medio_admissao"].map(fmt_moeda),
-    })
+    }
+    if "salario_mediano" in df_bruto.columns:
+        colunas_cbo["Mediana (P50)"] = df_bruto["salario_mediano"].map(fmt_moeda)
+    if "salario_maximo" in df_bruto.columns:
+        colunas_cbo["Máx. válido"] = df_bruto["salario_maximo"].map(fmt_moeda)
+    df_cbo_tab = pd.DataFrame(colunas_cbo)
     st.dataframe(df_cbo_tab, hide_index=True)
 
 
@@ -1602,6 +1752,45 @@ def gerar_resumo_executivo_resposta(
     filtros = resposta.filtros_aplicados or {}
     intencao = resposta.intencao
 
+    if intencao == "distribuicao_salarial":
+        foco = str(filtros.get("foco_distribuicao") or "maximo")
+        label_dim = str(filtros.get("label_dimensao") or "grupo")
+        teto = filtros.get("teto_salario_valido")
+        if len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+            r = df_bruto.iloc[0]
+            qtd_teto = int(r.get("qtd_no_teto") or 0) if "qtd_no_teto" in df_bruto.columns else 0
+            nota_teto = (
+                f" (teto de saneamento Silver metra_salario_maximo_valido, atingido por {fmt_int(qtd_teto)} registro(s))"
+                if (teto and qtd_teto > 0)
+                else (f" (dentro do teto Silver de {fmt_moeda(teto)})" if teto else "")
+            )
+            return (
+                f"{resposta.titulo_intencao} (n = {fmt_int(r.get('qtd_salarios_validos'))} salários válidos): "
+                f"o maior salário válido registrado (MAX) é {fmt_moeda(r.get('salario_maximo'))}{nota_teto}, "
+                f"com percentil 99 (P99) de {fmt_moeda(r.get('salario_p99'))}, P95 de {fmt_moeda(r.get('salario_p95'))}, "
+                f"mediana (P50) de {fmt_moeda(r.get('salario_mediano'))}, média ponderada de "
+                f"{fmt_moeda(r.get('salario_medio_admissao'))} e mínimo válido (MIN) de {fmt_moeda(r.get('salario_minimo'))}. "
+                "Agregação pura sem expor registros individuais (LGPD)."
+            )
+        p1 = df_bruto.iloc[0]
+        col_chave, rot_chave = {
+            "minimo": ("salario_minimo", "menor salário válido (MIN)"),
+            "mediana": ("salario_mediano", "maior mediana (P50)"),
+            "percentil": ("salario_p99", "maior P99"),
+        }.get(foco, ("salario_maximo", "maior salário válido (MAX)"))
+        frase = (
+            f"Em {label_dim}, o {rot_chave} foi em {p1['rotulo']}: {fmt_moeda(p1.get(col_chave))} "
+            f"(P99: {fmt_moeda(p1.get('salario_p99'))} · Mediana: {fmt_moeda(p1.get('salario_mediano'))} · "
+            f"Média: {fmt_moeda(p1.get('salario_medio_admissao'))} · n = {fmt_int(p1.get('qtd_salarios_validos'))})."
+        )
+        if len(df_bruto) > 1:
+            p2 = df_bruto.iloc[1]
+            frase += (
+                f" Em seguida: {p2['rotulo']} ({fmt_moeda(p2.get(col_chave))}, "
+                f"P99 {fmt_moeda(p2.get('salario_p99'))})."
+            )
+        return frase
+
     if intencao == "consulta_semantica":
         metrica = str(filtros.get("metrica_semantica") or "saldo")
         titulo_metrica = str(filtros.get("titulo_metrica") or metrica).lower()
@@ -1648,13 +1837,28 @@ def gerar_resumo_executivo_resposta(
             )
             contagem = metrica in ("admissoes", "desligamentos")
             adj = ("menor" if not contagem else "menos") if direcao == "asc" else ("maior" if not contagem else "mais")
-            frase = f"Em {label_dim}, o {adj} valor de {titulo_metrica} foi em {p1['rotulo']}: {v1}{extra_n}."
+            extra_dist = ""
+            if (
+                metrica == "salario_medio_admissao"
+                and "salario_mediano" in df_bruto.columns
+                and "salario_maximo" in df_bruto.columns
+                and not pd.isna(p1.get("salario_mediano"))
+                and not pd.isna(p1.get("salario_maximo"))
+            ):
+                extra_dist = (
+                    f" [mediana {fmt_moeda(p1.get('salario_mediano'))} · "
+                    f"máx. válido {fmt_moeda(p1.get('salario_maximo'))}]"
+                )
+            frase = f"Em {label_dim}, o {adj} valor de {titulo_metrica} foi em {p1['rotulo']}: {v1}{extra_n}{extra_dist}."
             if len(df_bruto) > 1:
                 p2 = df_bruto.iloc[1]
                 v2 = _formatar_valor_metrica_semantica(p2[metrica], formato, metrica)
                 frase += f" Em seguida: {p2['rotulo']} ({v2})."
             if metrica == "salario_medio_admissao" and filtros.get("dimensao_implicita"):
-                frase += " Salários individuais isolados não são exibidos (LGPD)."
+                frase += (
+                    " Para ver o maior salário absoluto (MAX), P99 e mediana sem expor registros individuais (LGPD), "
+                    "pergunte 'Qual o maior salário absoluto?'; para ocupações, 'Qual profissão paga mais?'."
+                )
             return frase
 
     if intencao == "cbo_ocupacao":
@@ -1664,9 +1868,20 @@ def gerar_resumo_executivo_resposta(
             sc = resposta.ocupacoes_resolvidas[0].get("score")
             if sc is not None:
                 score_txt = f" (similaridade {float(sc) * 100:.1f}%)"
+        dist_txt = ""
+        if (
+            "salario_mediano" in df_bruto.columns
+            and "salario_maximo" in df_bruto.columns
+            and not pd.isna(lider.get("salario_mediano"))
+            and not pd.isna(lider.get("salario_maximo"))
+        ):
+            dist_txt = (
+                f", mediana (P50) de {fmt_moeda(lider.get('salario_mediano'))} e "
+                f"máximo válido de {fmt_moeda(lider.get('salario_maximo'))}"
+            )
         return (
             f"Ocupação principal identificada: {lider['codigo_cbo']} — {lider['titulo_ocupacao']}{score_txt}, "
-            f"com salário médio inicial de {fmt_moeda(lider.get('salario_medio_admissao'))}, "
+            f"com salário médio inicial de {fmt_moeda(lider.get('salario_medio_admissao'))}{dist_txt}, "
             f"{fmt_int(lider.get('admissoes'))} admissões e saldo de {fmt_int(lider.get('saldo'), True)}."
         )
 
@@ -1840,10 +2055,10 @@ def render_view_assistente_sql(
     # Sugestões rápidas de continuação logo acima da caixa de chat
     st.caption("Sugestões rápidas para continuar a conversa:")
     sugestoes_curtas = [
-        ("Maior salário", "Qual o maior salário?"),
+        ("Maior salário absoluto (MAX)", "Qual o maior salário absoluto?"),
         ("Profissão que paga mais", "Qual profissão paga mais no Centro-Oeste?"),
+        ("Mediana por profissão", "Qual a mediana salarial por profissão?"),
         ("Compare DF e GO", "Compare DF e GO"),
-        ("Tendência salarial", "O salário subiu ou caiu?"),
     ]
     cols_sug = st.columns(4)
     for i, (rotulo, perg) in enumerate(sugestoes_curtas):

@@ -271,4 +271,13 @@ test("cobertura semântica ampliada: sinônimos, capitais, municípios, anos com
   const frentista = responder("quanto ganha um frentista?", publicado);
   assert.equal(frentista.intencao, "cbo_restrito_lgpd");
   assert.equal(frentista.sugestaoCnae.codigo_secao, "G");
+
+  // 8. Pergunta explícita por máximo absoluto / não-média no canal público explica teto Silver e orienta ao Streamlit
+  const maxAbsoluto = responder("eu quero saber o maior salario, nao o maior salario medio", publicado);
+  assert.equal(maxAbsoluto.intencao, "consulta_semantica");
+  assert.match(maxAbsoluto.resumoExecutivo, /150\.000,00/);
+  assert.match(maxAbsoluto.resumoExecutivo, /Streamlit/);
+
+  const todasProf = responder("quero o maior salario entre todas as profissoes", publicado);
+  assert.equal(todasProf.intencao, "cbo_restrito_lgpd");
 });

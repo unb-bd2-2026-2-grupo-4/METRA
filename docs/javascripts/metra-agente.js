@@ -1104,6 +1104,9 @@
       }
     }
 
+    const pediuExtremoOuDistribuicao =
+      /\b(nao\s+(?:quero\s+(?:saber\s+)?)?(?:o\s+|a\s+)?(?:maior\s+|menor\s+)?(?:salario\s+)?medi[oa]|sem\s+(?:ser\s+)?(?:o\s+|a\s+)?(?:salario\s+)?medi[oa]|absolut[oa]|registrad[oa]|mediana|percentil|percentis|p90|p95|p99|teto\s+salarial|piso\s+salarial|extremos?\s+salaria(?:l|is))\b/.test(norm);
+
     return {
       metrica,
       operacao,
@@ -1113,6 +1116,7 @@
       comparativoMultiMetrica,
       capitalAplicada,
       avisoCapitalSetorial,
+      pediuExtremoOuDistribuicao,
       colecao,
       filtros: filtrosPlano,
     };
@@ -1255,9 +1259,13 @@
     if (plano.avisoCapitalSetorial) {
       resumo += ` Nota: a coleção setorial (CNAE) é agregada por UF, portanto os valores por setor refletem o estado de ${filtros.sigla_uf} (não apenas ${plano.avisoCapitalSetorial}).`;
     }
-    if (metrica.nome === "salario_medio_admissao" && operacao.tipo === "ranking" && plano.dimensaoImplicita) {
+    if (metrica.nome === "salario_medio_admissao" && (plano.pediuExtremoOuDistribuicao || (operacao.tipo === "ranking" && plano.dimensaoImplicita))) {
       resumo += " O salário individual máximo ou mínimo não é publicado: o canal público só divulga médias de grupos " +
         "com pelo menos 5 salários válidos (LGPD), e salários isolados extremos costumam ser erros de registro.";
+      if (plano.pediuExtremoOuDistribuicao) {
+        resumo += " Para consultar o máximo válido agregado (MAX até o teto de saneamento Silver de R$ 150.000,00), " +
+          "percentis (P90/P95/P99) e mediana (P50), utilize o Chat Analítico interno no Streamlit (`docker compose --profile painel up`).";
+      }
     }
 
     const colunas = plano.comparativoMultiMetrica

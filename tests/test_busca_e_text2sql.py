@@ -410,6 +410,67 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
         self.assertEqual(resp_as.intencao, "cbo_ocupacao")
         self.assertIn(resp_as.ocupacoes_resolvidas[0]["codigo_cbo"], {"212405", "317110"})
 
+    def test_extremos_salariais_e_ranking_todas_profissoes(self) -> None:
+        # 1. Regressão: "quero o maior salario entre todas as profissoes" jamais cai em cbo_ocupacao com ruído
+        resp_todas = self.assistente.responder(
+            self.conn, "quero o maior salario entre todas as profissoes"
+        )
+        self.assertTrue(resp_todas.suportada)
+        self.assertEqual(resp_todas.intencao, "consulta_semantica")
+        self.assertEqual(resp_todas.filtros_aplicados.get("dimensao_semantica"), "codigo_cbo")
+        self.assertEqual(resp_todas.ocupacoes_resolvidas, [])
+        self.assertIn("salario_mediano", resp_todas.colunas)
+        self.assertIn("salario_maximo", resp_todas.colunas)
+        idx_qtd = resp_todas.colunas.index("qtd_salarios_admissao")
+        self.assertTrue(all(linha[idx_qtd] >= 5 for linha in resp_todas.linhas))
+
+        # 2. Pedido explícito de MAX (não a média): retorna distribuição completa e válida (LGPD — agregado)
+        resp_max = self.assistente.responder(
+            self.conn, "eu quero saber o maior salario, nao o maior salario medio"
+        )
+        self.assertTrue(resp_max.suportada)
+        self.assertEqual(resp_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_max.filtros_aplicados.get("foco_distribuicao"), "maximo")
+        self.assertEqual(len(resp_max.linhas), 1)
+        dados_max = dict(zip(resp_max.colunas, resp_max.linhas[0]))
+        self.assertGreater(dados_max["qtd_salarios_validos"], 0)
+        self.assertGreater(float(dados_max["salario_minimo"]), 0.0)
+        self.assertLessEqual(float(dados_max["salario_minimo"]), float(dados_max["salario_mediano"]))
+        self.assertLessEqual(float(dados_max["salario_mediano"]), float(dados_max["salario_p99"]))
+        self.assertLessEqual(float(dados_max["salario_p99"]), float(dados_max["salario_maximo"]))
+        self.assertLessEqual(float(dados_max["salario_maximo"]), 150000.0)
+
+        # 3. Mediana filtrada por UF, menor registrado, e frase "que já foi pago"
+        resp_med_df = self.assistente.responder(self.conn, "qual a mediana salarial no DF?")
+        self.assertTrue(resp_med_df.suportada)
+        self.assertEqual(resp_med_df.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_med_df.filtros_aplicados.get("sigla_uf"), "DF")
+        self.assertEqual(resp_med_df.filtros_aplicados.get("foco_distribuicao"), "mediana")
+
+        resp_min = self.assistente.responder(self.conn, "qual o menor salario registrado?")
+        self.assertEqual(resp_min.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_min.filtros_aplicados.get("foco_distribuicao"), "minimo")
+
+        resp_pago = self.assistente.responder(self.conn, "qual o maior salario que ja foi pago no CAGED?")
+        self.assertEqual(resp_pago.intencao, "distribuicao_salarial")
+
+        # 4. Maior salário registrado filtrado por ocupação específica e agrupado por profissão
+        resp_prog_max = self.assistente.responder(self.conn, "qual o maior salario registrado de programador?")
+        self.assertTrue(resp_prog_max.suportada)
+        self.assertEqual(resp_prog_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_prog_max.ocupacoes_resolvidas[0]["codigo_cbo"], "317110")
+        self.assertEqual(len(resp_prog_max.linhas), 1)
+
+        resp_cbo_max = self.assistente.responder(
+            self.conn, "qual o maior salario absoluto entre todas as profissoes?"
+        )
+        self.assertTrue(resp_cbo_max.suportada)
+        self.assertEqual(resp_cbo_max.intencao, "distribuicao_salarial")
+        self.assertEqual(resp_cbo_max.filtros_aplicados.get("agrupamento_distribuicao"), "codigo_cbo")
+        self.assertTrue(resp_cbo_max.linhas)
+        idx_qtd_dist = resp_cbo_max.colunas.index("qtd_salarios_validos")
+        self.assertTrue(all(linha[idx_qtd_dist] >= 5 for linha in resp_cbo_max.linhas))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -557,6 +557,95 @@ with patch.object(dashboard, "obter_resposta_cached", side_effect=fake_responder
         self.assertEqual(len(app.chat_message), 4)
         self.assertEqual(len(app.error), 1)
 
+    def test_render_distribuicao_salarial_global_e_agrupada(self) -> None:
+        from src.app.text_to_sql import RespostaTextToSQL
+
+        resp_global = RespostaTextToSQL(
+            pergunta_original="eu quero saber o maior salario, nao o maior salario medio",
+            suportada=True,
+            intencao="distribuicao_salarial",
+            titulo_intencao="Maior Salário Válido (MAX) e Distribuição Salarial (Centro-Oeste · 2023–2026)",
+            filtros_aplicados={
+                "foco_distribuicao": "maximo",
+                "agrupamento_distribuicao": None,
+                "label_dimensao": None,
+                "teto_salario_valido": 150000,
+            },
+            formula_metrica="MAX/MIN/QUANTILE_CONT",
+            ressalva_metodologica="Agregação estatística pura (LGPD).",
+            sql_gerado="select 1",
+            colunas=[
+                "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+                "salario_mediano", "salario_medio_admissao", "salario_p90",
+                "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+            ],
+            linhas=[("Distribuição no recorte", 7513595, 0.01, 1350.0, 1639.44, 2022.94, 2975.0, 3795.0, 7938.56, 150000.0, 7)],
+            ocupacoes_resolvidas=[],
+            motivo_recusa=None,
+        )
+        df_g = pd.DataFrame(resp_global.linhas, columns=resp_global.colunas)
+        resumo = dashboard.gerar_resumo_executivo_resposta(resp_global, df_g)
+        self.assertIn("R$ 150.000,00", resumo)
+        self.assertIn("R$ 7.938,56", resumo)
+        self.assertIn("R$ 1.639,44", resumo)
+        self.assertIn("LGPD", resumo)
+
+        app = AppTest.from_string("""
+import pandas as pd
+from src.app import dashboard
+from src.app.text_to_sql import RespostaTextToSQL
+
+resp_global = RespostaTextToSQL(
+    pergunta_original="eu quero saber o maior salario, nao o maior salario medio",
+    suportada=True,
+    intencao="distribuicao_salarial",
+    titulo_intencao="Maior Salário Válido (MAX) e Distribuição Salarial",
+    filtros_aplicados={"foco_distribuicao": "maximo", "teto_salario_valido": 150000},
+    formula_metrica="MAX/MIN/QUANTILE_CONT",
+    ressalva_metodologica="Agregação pura (LGPD).",
+    sql_gerado="select 1",
+    colunas=[
+        "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+        "salario_mediano", "salario_medio_admissao", "salario_p90",
+        "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+    ],
+    linhas=[("Distribuição no recorte", 1000, 100.0, 1400.0, 1800.0, 2200.0, 3500.0, 4800.0, 9500.0, 150000.0, 2)],
+    ocupacoes_resolvidas=[],
+    motivo_recusa=None,
+)
+dashboard.renderizar_resposta_geral(resp_global, "teste.duckdb", "dist_g")
+
+resp_grupo = RespostaTextToSQL(
+    pergunta_original="qual a mediana salarial por profissao?",
+    suportada=True,
+    intencao="distribuicao_salarial",
+    titulo_intencao="Mediana (P50) por Ocupação (CBO 2002)",
+    filtros_aplicados={
+        "foco_distribuicao": "mediana",
+        "agrupamento_distribuicao": "codigo_cbo",
+        "label_dimensao": "Ocupação (CBO 2002)",
+        "teto_salario_valido": 150000,
+    },
+    formula_metrica="QUANTILE_CONT",
+    ressalva_metodologica="n >= 5.",
+    sql_gerado="select 1",
+    colunas=[
+        "chave", "rotulo", "qtd_salarios_validos", "salario_minimo", "salario_p10",
+        "salario_mediano", "salario_medio_admissao", "salario_p90",
+        "salario_p95", "salario_p99", "salario_maximo", "qtd_no_teto",
+    ],
+    linhas=[
+        ("123705", "123705 — Diretor de P&D", 27, 1280.0, 2600.0, 18354.57, 18742.52, 40479.36, 44083.53, 47589.99, 48500.0, 0),
+        ("214715", "214715 — Engenheiro de minas", 30, 3000.0, 5000.0, 17000.0, 16121.50, 22000.0, 24000.0, 24900.0, 25000.0, 0),
+    ],
+    ocupacoes_resolvidas=[],
+    motivo_recusa=None,
+)
+dashboard.renderizar_resposta_geral(resp_grupo, "teste.duckdb", "dist_cbo")
+""").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertGreaterEqual(len(app.dataframe), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
