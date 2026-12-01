@@ -158,3 +158,90 @@ test("banco de perguntas sobre o snapshot publicado: todas respondidas, sem NaN"
   const top3 = responder("quais os 3 setores que mais contrataram em GO?", publicado);
   assert.equal(top3.dadosAnalise.linhas.length, 3);
 });
+
+test("cobertura semântica ampliada: sinônimos, capitais, municípios, anos comparados e P5 declarado", () => {
+  // 1. Mínimo / máximo e totais diretos ("qual a média salarial no DF?")
+  const minSal = responder("qual o salário mínimo?", publicado);
+  assert.equal(minSal.intencao, "consulta_semantica");
+  assert.equal(minSal.dadosAnalise.operacao.direcao, "asc");
+  assert.match(minSal.resumoExecutivo, /salário individual máximo ou mínimo não é publicado/);
+
+  const mediaDf = responder("qual a média salarial no DF?", publicado);
+  assert.equal(mediaDf.intencao, "consulta_semantica");
+  assert.equal(mediaDf.dadosAnalise.operacao.tipo, "total");
+  assert.equal(mediaDf.filtros.sigla_uf, "DF");
+
+  // 2. Crescimento -> saldo; demitidas -> desligamentos; criados -> saldo; melhor/pior mês -> admissões
+  const crescGo = responder("qual setor mais cresce em Goiás?", publicado);
+  assert.equal(crescGo.intencao, "consulta_semantica");
+  assert.equal(crescGo.dadosAnalise.metrica, "saldo");
+  assert.equal(crescGo.filtros.sigla_uf, "GO");
+
+  const dem24 = responder("quantas pessoas foram demitidas em 2024?", publicado);
+  assert.equal(dem24.intencao, "consulta_semantica");
+  assert.equal(dem24.dadosAnalise.metrica, "desligamentos");
+  assert.equal(dem24.filtros.ano, 2024);
+
+  const cri25 = responder("quantos empregos foram criados em 2025?", publicado);
+  assert.equal(cri25.intencao, "consulta_semantica");
+  assert.equal(cri25.dadosAnalise.metrica, "saldo");
+  assert.equal(cri25.filtros.ano, 2025);
+
+  const piorMes = responder("qual o pior mês para conseguir emprego?", publicado);
+  assert.equal(piorMes.intencao, "consulta_semantica");
+  assert.equal(piorMes.dadosAnalise.metrica, "admissoes");
+  assert.equal(piorMes.dadosAnalise.operacao.direcao, "asc");
+
+  // 3. Média salarial por ano e comparação entre anos (2023 vs 2024) e entre UFs
+  const porAno = responder("média salarial por ano", publicado);
+  assert.equal(porAno.intencao, "consulta_semantica");
+  assert.equal(porAno.dadosAnalise.operacao.tipo, "serie");
+  assert.equal(porAno.dadosAnalise.dimensao, "ano");
+
+  const compAnos = responder("saldo de empregos em 2023 vs 2024", publicado);
+  assert.equal(compAnos.intencao, "consulta_semantica");
+  assert.deepEqual(compAnos.dadosAnalise.linhas.map((l) => l.chave), ["2023", "2024"]);
+
+  const compUfs = responder("compare os estados do Centro-Oeste", publicado);
+  assert.equal(compUfs.intencao, "consulta_semantica");
+  assert.equal(compUfs.dadosAnalise.dimensao, "sigla_uf");
+  assert.equal(compUfs.dadosAnalise.linhas.length, 4);
+  assert.ok(compUfs.dadosAnalise.colunas.some((c) => c.key === "salario_medio_admissao"));
+
+  // 4. Capitais nomeadas (filtra is_capital=true em geografia; avisa fallback UF em setores) e municípios
+  const goiania = responder("qual o salário médio em Goiânia?", publicado);
+  assert.equal(goiania.intencao, "consulta_semantica");
+  assert.equal(goiania.filtros.sigla_uf, "GO");
+  assert.equal(goiania.filtros.is_capital, true);
+  assert.match(goiania.resumoExecutivo, /Goiânia \(GO\)/);
+
+  const goianiaSetor = responder("qual emprego mais cresce em Goiânia?", publicado);
+  assert.equal(goianiaSetor.intencao, "consulta_semantica");
+  assert.match(goianiaSetor.resumoExecutivo, /agregada por UF/);
+
+  const cidade = responder("qual a cidade com maior salário?", publicado);
+  assert.equal(cidade.intencao, "consulta_semantica");
+  assert.equal(cidade.dadosAnalise.dimensao, "sigla_uf");
+  assert.match(cidade.resumoExecutivo, /não detalha municípios individuais/);
+
+  // 5. Desambiguação escolaridade vs. seção P (Educação) e plurais de raça/cor ignorando "Não informada"
+  const ensSup = responder("qual o salário médio de quem tem ensino superior?", publicado);
+  assert.equal(ensSup.intencao, "p5_perfil_remuneracao");
+  assert.equal(ensSup.filtros.eixo, "escolaridade");
+  assert.equal(ensSup.filtros.codigo_secao, undefined);
+  assert.match(ensSup.resumoExecutivo, /Superior completo/);
+
+  const brancosPretos = responder("qual a diferença salarial entre brancos e pretos?", publicado);
+  assert.equal(brancosPretos.intencao, "p5_perfil_remuneracao");
+  assert.equal(brancosPretos.filtros.eixo, "raca_cor");
+  assert.match(brancosPretos.resumoExecutivo, /Branca.*Preta/);
+
+  const racaMenos = responder("qual raça ganha menos?", publicado);
+  assert.equal(racaMenos.intencao, "p5_perfil_remuneracao");
+  assert.equal(/Não informada/i.test(racaMenos.resumoExecutivo), false);
+
+  // 6. Prioridade de métrica: "salário médio dos contratados" devolve salário, não contagem de admissões
+  const salContrat = responder("qual o salário médio dos contratados em GO?", publicado);
+  assert.equal(salContrat.intencao, "consulta_semantica");
+  assert.equal(salContrat.dadosAnalise.metrica, "salario_medio_admissao");
+});

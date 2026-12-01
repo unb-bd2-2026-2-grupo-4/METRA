@@ -27,14 +27,24 @@
       "sinonimos": [
         "admissões",
         "admissão",
+        "admitidos",
+        "admitidas",
+        "admitiu",
+        "admitiram",
         "contratações",
         "contratação",
         "contratou",
         "contrataram",
         "contrata",
         "contratam",
+        "contratado",
+        "contratada",
         "contratados",
+        "contratadas",
         "contratar",
+        "ser contratado",
+        "ser contratada",
+        "conseguir emprego",
         "vagas preenchidas"
       ]
     },
@@ -49,14 +59,24 @@
       "sinonimos": [
         "desligamentos",
         "desligamento",
+        "desligados",
+        "desligadas",
+        "desligou",
+        "desligaram",
         "demissões",
         "demissão",
         "demitiu",
         "demitiram",
         "demite",
         "demitem",
+        "demitido",
+        "demitida",
         "demitidos",
-        "dispensas"
+        "demitidas",
+        "demitir",
+        "dispensa",
+        "dispensas",
+        "dispensados"
       ]
     },
     "saldo": {
@@ -71,13 +91,35 @@
         "saldo",
         "saldo líquido",
         "saldos",
+        "saldo de empregos",
+        "saldo de emprego",
         "geração de empregos",
+        "geração de emprego",
         "gerou empregos",
+        "gerou emprego",
         "gerou mais empregos",
         "criou empregos",
+        "criou emprego",
         "criou mais empregos",
+        "criação de empregos",
+        "criação de emprego",
         "empregos criados",
-        "empregos gerados"
+        "empregos gerados",
+        "foram criados",
+        "foram gerados",
+        "vagas criadas",
+        "vagas geradas",
+        "novos empregos",
+        "novas vagas",
+        "postos de trabalho",
+        "postos criados",
+        "cresce",
+        "cresceu",
+        "cresceram",
+        "crescimento",
+        "expansão",
+        "mais cresce",
+        "mais cresceu"
       ]
     },
     "salario_medio_admissao": {
@@ -92,20 +134,38 @@
         "salário",
         "salários",
         "salário médio",
+        "salários médios",
+        "média salarial",
+        "médias salariais",
+        "salarial",
+        "salariais",
+        "salário mínimo",
+        "salário máximo",
+        "salário inicial",
+        "salários iniciais",
         "remuneração",
         "remunerações",
         "renda",
         "paga",
         "pagam",
         "pagou",
+        "paga mais",
+        "paga menos",
+        "paga melhor",
         "ganha",
         "ganham",
         "ganho",
+        "ganha mais",
+        "ganha menos",
+        "ganham mais",
+        "ganham menos",
         "mais bem pago",
         "mais bem pagos",
         "melhor pago",
         "melhores salários",
-        "piores salários"
+        "piores salários",
+        "maior salário",
+        "menor salário"
       ]
     },
     "qtd_salarios_admissao": {
@@ -128,7 +188,10 @@
       "ressalva": "Aproximação por fluxos; não é taxa sobre estoque de vínculos (indisponível no CAGED).",
       "sinonimos": [
         "índice de fluxos",
+        "índice de fluxos pareados",
         "fluxos pareados",
+        "equilíbrio de fluxos",
+        "equilíbrio dos fluxos",
         "rotatividade",
         "turnover"
       ]
@@ -151,7 +214,9 @@
         "atividade econômica",
         "atividades econômicas",
         "ramo",
-        "ramos"
+        "ramos",
+        "segmento",
+        "segmentos"
       ],
       "eixo": null
     },
@@ -245,7 +310,8 @@
         "raças",
         "raça/cor",
         "cor ou raça",
-        "etnia"
+        "etnia",
+        "etnias"
       ],
       "eixo": "raca_cor"
     },
@@ -260,7 +326,10 @@
         "grau de instrução",
         "instrução",
         "formação",
-        "nível de ensino"
+        "nível de ensino",
+        "nível escolar",
+        "estudo",
+        "estudos"
       ],
       "eixo": "escolaridade"
     },
@@ -273,8 +342,10 @@
       "sinonimos": [
         "faixa etária",
         "faixas etárias",
+        "etária",
         "idade",
-        "idades"
+        "idades",
+        "faixas de idade"
       ],
       "eixo": "faixa_etaria"
     }
