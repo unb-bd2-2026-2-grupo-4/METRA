@@ -338,6 +338,72 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(kpi.call_count, 4)
         self.st.dataframe.assert_called_once()
 
+    def test_gerar_resumo_executivo_resposta_cobre_semantica_cbo_e_recusa(self) -> None:
+        df_rank = pd.DataFrame({
+            "chave": ["U", "K"],
+            "rotulo": ["U — Organismos internacionais", "K — Atividades financeiras"],
+            "admissoes": [100, 500],
+            "desligamentos": [90, 450],
+            "saldo": [10, 50],
+            "qtd_salarios_admissao": [95, 490],
+            "salario_medio_admissao": [6800.0, 3400.0],
+            "indice_fluxos_pareados_pct": [94.7, 94.7],
+        })
+        resp_rank = SimpleNamespace(
+            suportada=True,
+            intencao="consulta_semantica",
+            titulo_intencao="Maior Salário médio de admissão por Seção CNAE",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "ranking",
+                "direcao_semantica": "desc",
+                "label_dimensao": "Seção CNAE",
+                "dimensao_implicita": True,
+            },
+            ocupacoes_resolvidas=[],
+            motivo_recusa=None,
+        )
+        resumo_rank = dashboard.gerar_resumo_executivo_resposta(resp_rank, df_rank)
+        self.assertIn("U — Organismos internacionais", resumo_rank)
+        self.assertIn("R$ 6.800,00", resumo_rank)
+        self.assertIn("LGPD", resumo_rank)
+
+        df_cbo = pd.DataFrame({
+            "codigo_cbo": ["317110"],
+            "titulo_ocupacao": ["Programador de sistemas de informação"],
+            "admissoes": [500],
+            "desligamentos": [400],
+            "saldo": [100],
+            "salario_medio_admissao": [5200.0],
+        })
+        resp_cbo = SimpleNamespace(
+            suportada=True,
+            intencao="cbo_ocupacao",
+            titulo_intencao="Indicadores por Ocupação CBO 2002",
+            filtros_aplicados={},
+            ocupacoes_resolvidas=[{"codigo_cbo": "317110", "score": 0.955}],
+            motivo_recusa=None,
+        )
+        resumo_cbo = dashboard.gerar_resumo_executivo_resposta(resp_cbo, df_cbo)
+        self.assertIn("317110", resumo_cbo)
+        self.assertIn("95.5%", resumo_cbo)
+        self.assertIn("R$ 5.200,00", resumo_cbo)
+
+        resp_recusa = SimpleNamespace(
+            suportada=False,
+            intencao="bloqueada_seguranca",
+            titulo_intencao="Bloqueio",
+            filtros_aplicados={},
+            ocupacoes_resolvidas=[],
+            motivo_recusa="Consulta bloqueada por LGPD.",
+        )
+        self.assertEqual(
+            dashboard.gerar_resumo_executivo_resposta(resp_recusa, pd.DataFrame()),
+            "Consulta bloqueada por LGPD.",
+        )
+
 
 class KpisDashboardTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -422,6 +488,74 @@ render_p5_sociodemografico(dados_p5(), {"eixo": "sexo", "codigo_secao": "C"})
         self.assertEqual(len(app.exception), 0, str(app.exception))
         self.assertEqual(len(app.dataframe), 6)
         self.assertEqual(len(app.get("vega_lite_chart")), 10)
+
+    def test_chat_assistente_multi_turno_e_bloqueio_lgpd(self) -> None:
+        app = AppTest.from_string("""
+from types import SimpleNamespace
+from unittest.mock import patch
+from src.app import dashboard
+
+def fake_responder(caminho, pergunta, **kwargs):
+    if "cpf" in pergunta.lower():
+        return SimpleNamespace(
+            pergunta_original=pergunta,
+            suportada=False,
+            intencao="bloqueada_seguranca",
+            titulo_intencao="Bloqueio",
+            filtros_aplicados={},
+            formula_metrica="N/A",
+            ressalva_metodologica="Proteção LGPD.",
+            sql_gerado="",
+            colunas=[],
+            linhas=[],
+            ocupacoes_resolvidas=[],
+            motivo_recusa="Listagem de CPF bloqueada.",
+        )
+    return SimpleNamespace(
+        pergunta_original=pergunta,
+        suportada=True,
+        intencao="consulta_semantica",
+        titulo_intencao="Maior Salário médio de admissão por Seção CNAE",
+        filtros_aplicados={
+            "metrica_semantica": "salario_medio_admissao",
+            "titulo_metrica": "Salário médio de admissão",
+            "formato_metrica": "moeda",
+            "operacao_semantica": "ranking",
+            "direcao_semantica": "desc",
+            "label_dimensao": "Seção CNAE",
+            "dimensao_implicita": True,
+        },
+        formula_metrica="salario_medio_admissao",
+        ressalva_metodologica="Média ponderada.",
+        sql_gerado="select 1",
+        colunas=["chave", "rotulo", "admissoes", "desligamentos", "saldo", "qtd_salarios_admissao", "salario_medio_admissao", "indice_fluxos_pareados_pct"],
+        linhas=[
+            ("U", "U — Organismos internacionais", 100, 90, 10, 95, 6800.0, 94.7),
+            ("K", "K — Atividades financeiras", 500, 450, 50, 490, 3400.0, 94.7),
+        ],
+        ocupacoes_resolvidas=[],
+        motivo_recusa=None,
+    )
+
+with patch.object(dashboard, "obter_resposta_cached", side_effect=fake_responder):
+    dashboard.render_view_assistente_sql("teste.duckdb", None, None, None, None)
+""").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        # Estado inicial: boas-vindas + 8 sugestões + barra de chat nativa
+        self.assertEqual(len(app.chat_input), 1)
+        self.assertEqual(len(app.chat_message), 0)
+
+        # Turno 1: envia pergunta via chat_input
+        app.chat_input[0].set_value("Qual o maior salário?").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertEqual(len(app.chat_message), 2)
+        self.assertGreaterEqual(len(app.dataframe), 1)
+
+        # Turno 2: bloqueio LGPD no mesmo histórico (mantém 2 turnos = 4 balões)
+        app.chat_input[0].set_value("Listar CPF").run()
+        self.assertEqual(len(app.exception), 0, str(app.exception))
+        self.assertEqual(len(app.chat_message), 4)
+        self.assertEqual(len(app.error), 1)
 
 
 if __name__ == "__main__":
