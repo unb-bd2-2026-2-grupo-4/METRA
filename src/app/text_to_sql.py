@@ -1136,6 +1136,8 @@ from {tabela} {alias}
     from gold.fct_movimentacao f
     where {' and '.join(conds_sal)}
     group by f.codigo_cbo
+    -- Mediana e máximo de menos de 5 salários revelariam salários individuais.
+    having count(f.id_movimentacao) >= 5
 ), grupos as (
     select
         chave,
@@ -1449,6 +1451,8 @@ def _gerar_sql_distribuicao_salarial(plano: dict[str, Any], filtros: dict[str, A
     from gold.fct_movimentacao f
     where {' and '.join(conds)}
     group by 1
+    -- Como nos agrupamentos: com menos de 5 salários, MIN/MAX/quantis seriam individuais.
+    having count(f.id_movimentacao) >= 5
 )
 select
     'Distribuição no recorte' as rotulo,
