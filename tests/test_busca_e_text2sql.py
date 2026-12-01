@@ -410,6 +410,21 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
         self.assertEqual(resp_as.intencao, "cbo_ocupacao")
         self.assertIn(resp_as.ocupacoes_resolvidas[0]["codigo_cbo"], {"212405", "317110"})
 
+    def test_extremos_salariais_nao_revelam_salario_individual(self) -> None:
+        # Recorte com uma única admissão: MIN, MAX e quantis seriam o salário dessa pessoa.
+        cbo, ano = self.conn.execute("""
+            select codigo_cbo, ano from gold.fct_movimentacao
+            where is_identificado and is_centro_oeste and saldo_movimentacao = 1 and salario_valido
+              and sigla_uf = 'DF'
+            group by codigo_cbo, ano having count(*) = 1
+            order by codigo_cbo, ano limit 1
+        """).fetchone()
+        resp = self.assistente.responder(
+            self.conn, f"qual o maior salario registrado para o CBO {cbo} no DF em {ano}?"
+        )
+        self.assertEqual(resp.intencao, "distribuicao_salarial")
+        self.assertEqual(resp.linhas, [])
+
     def test_extremos_salariais_e_ranking_todas_profissoes(self) -> None:
         # 1. Regressão: "quero o maior salario entre todas as profissoes" jamais cai em cbo_ocupacao com ruído
         resp_todas = self.assistente.responder(
