@@ -1168,7 +1168,10 @@ def renderizar_resposta_geral(
 ) -> None:
     df_bruto = pd.DataFrame(resposta.linhas, columns=resposta.colunas)
     if df_bruto.empty:
-        st.warning("Nenhum registro encontrado para os filtros selecionados.")
+        st.warning(
+            "Nenhum resultado exibível para os filtros selecionados: não há registros ou o recorte tem "
+            "menos de 5 movimentações ou salários válidos, que não são exibidos para não revelar valores individuais."
+        )
         return
 
     resposta_auditoria = resposta
@@ -1747,7 +1750,10 @@ def gerar_resumo_executivo_resposta(
     if not resposta.suportada:
         return resposta.motivo_recusa or "Consulta não suportada pelo catálogo Gold."
     if df_bruto.empty:
-        return "Nenhum registro encontrado na camada Gold para os filtros aplicados."
+        return (
+            "Nenhum resultado exibível na camada Gold para os filtros aplicados: não há registros ou o recorte "
+            "tem menos de 5 movimentações ou salários válidos, que não são exibidos para não revelar valores individuais."
+        )
 
     filtros = resposta.filtros_aplicados or {}
     intencao = resposta.intencao
