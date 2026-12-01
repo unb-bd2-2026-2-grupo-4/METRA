@@ -424,6 +424,18 @@ faz retry por conta própria. Banco ocupado também segue o retry do asset.
 
 **Base do JSON publicado.** O `metra.json` versionado é gerado da **base completa** (14,75 milhões de movimentações), agregada pelas views de consumo; os microdados nunca entram no arquivo. A amostra do repositório (0,33% da base) deixava 27% das movimentações dos perfis P5 suprimidas; na base completa, os grupos publicados cobrem 99,99% das movimentações e dos salários dos perfis e 100% dos de setores e geografia. O fluxo do zero e a CI continuam usando a amostra. Para regenerar o arquivo publicado, coloque os CSVs completos em `data/` com nomes `caged_*.csv` (a carga Bronze os usa no lugar da amostra) e execute o job `pipeline_metra`; o JSON tem cerca de 6,3 MB (0,6 MB com gzip, como o Pages o serve), dentro do limite do ADR-0008.
 
+Os CSVs completos não são versionados (cerca de 868 MB). Eles foram exportados do BigQuery da [Base dos Dados](https://basedosdados.org/dataset/562b56a3-0b01-4735-a049-eeac5681f056), em 16/09/2026 (data nos nomes dos arquivos `bq-results-20260916-*`), com uma consulta equivalente a esta, nas colunas e na ordem que a carga Bronze espera (`src/ingestao/carga_bronze.py`):
+
+```sql
+select ano, mes, sigla_uf, id_municipio, cnae_2_secao, cnae_2_subclasse, cbo_2002,
+       sexo, raca_cor, idade, grau_instrucao, tipo_movimentacao, saldo_movimentacao,
+       salario_mensal, horas_contratuais
+from `basedosdados.br_me_caged.microdados_movimentacao`
+where sigla_uf in ('DF', 'GO', 'MT', 'MS') and ano between 2023 and 2026
+```
+
+A exportação usada tem 14.753.112 linhas, só DF, GO, MS e MT, de janeiro de 2023 a janeiro de 2026. A consulta acima foi reconstruída a partir desses arquivos e não foi reexecutada no BigQuery: como a Base dos Dados recebe novas competências, uma exportação feita hoje pode ter meses a mais. Para reproduzir exatamente o arquivo publicado, acrescente `and (ano < 2026 or mes = 1)`.
+
 Não há commit, push ou credencial GitHub dentro do asset. O schedule atualiza o
 arquivo local; a publicação pública só muda após o PR. O SLA proposto de 24 horas
 até publicação depende também dessa etapa manual. O repositório preserva versões
