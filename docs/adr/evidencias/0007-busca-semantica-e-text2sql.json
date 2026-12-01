@@ -1,10 +1,10 @@
 {
   "experimento": "ADR-0007: Busca Semântica CBO 2002 e Assistente Text-to-SQL Governado",
   "ambiente": {
-    "python": "3.12.10",
+    "python": "3.11.16",
     "duckdb": "1.5.6",
-    "numpy": "2.5.4",
-    "plataforma": "Windows-11-10.0.26200-SP0"
+    "numpy": "2.4.6",
+    "plataforma": "Windows-10-10.0.26200-SP0"
   },
   "catalogo_e_indice": {
     "fonte_amostra_csv": "data/caged_centro_oeste_amostra.csv",
@@ -13,8 +13,8 @@
     "ocupacoes_indexadas_dim_cbo": 2388,
     "ocupacoes_cadastro_oficial": 2336,
     "ocupacoes_genericas_atualizacao_mte": 52,
-    "modelo_vetorial": "metra-cbo-hybrid-384d-v1",
-    "versao_indice": "metra-cbo-hybrid-384d-v1:5072860f9951",
+    "modelo_vetorial": "metra-cbo-hybrid-384d-v2",
+    "versao_indice": "metra-cbo-hybrid-384d-v2:5072860f9951",
     "sha256_catalogo_cbo": "5072860f995145a81b376ff235bc0bba20c009019193730c79355082011fcf98",
     "dimensao_vetor": 384,
     "metrica_distancia": "cosine_similarity (L2 normalized dot product / DuckDB array_cosine_similarity)",
@@ -414,11 +414,11 @@
     },
     "semantica_vetorial_384d": {
       "total_consultas": 24,
-      "acertos_top1": 23,
+      "acertos_top1": 24,
       "acertos_top5": 24,
-      "hit_at_1_pct": 95.83,
+      "hit_at_1_pct": 100.0,
       "hit_at_5_pct": 100.0,
-      "mrr": 0.9722,
+      "mrr": 1.0,
       "codigos_inexistentes": 0,
       "detalhes": [
         {
@@ -430,10 +430,10 @@
           ],
           "retornados_top5": [
             "317110",
-            "212205",
             "212405",
-            "212415",
-            "142510"
+            "212205",
+            "317105",
+            "212215"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -447,11 +447,11 @@
             "212205"
           ],
           "retornados_top5": [
+            "212405",
             "317110",
             "212205",
-            "212415",
-            "212405",
-            "317105"
+            "317105",
+            "212215"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -464,10 +464,10 @@
           ],
           "retornados_top5": [
             "212305",
-            "782305",
-            "731150",
-            "351505",
-            "782310"
+            "411005",
+            "411010",
+            "212410",
+            "142105"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -483,9 +483,9 @@
           "retornados_top5": [
             "317205",
             "317210",
-            "212410",
             "212420",
-            "212320"
+            "142530",
+            "212205"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -498,11 +498,11 @@
             "782505"
           ],
           "retornados_top5": [
-            "782510",
             "782505",
             "711205",
-            "782125",
-            "777205"
+            "782510",
+            "777205",
+            "414215"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -517,9 +517,9 @@
           "retornados_top5": [
             "782405",
             "782410",
-            "782320",
+            "421305",
             "511215",
-            "334115"
+            "421315"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -533,9 +533,9 @@
           "retornados_top5": [
             "782820",
             "519110",
-            "519105",
-            "914425",
-            "911120"
+            "415215",
+            "841408",
+            "848510"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -548,10 +548,10 @@
           ],
           "retornados_top5": [
             "421125",
-            "511220",
+            "420105",
             "421115",
-            "141415",
-            "420105"
+            "511220",
+            "141415"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -564,11 +564,11 @@
             "422315"
           ],
           "retornados_top5": [
-            "422310",
             "422315",
-            "422305",
-            "422320",
-            "422215"
+            "422215",
+            "422310",
+            "731320",
+            "313315"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -581,11 +581,11 @@
             "521140"
           ],
           "retornados_top5": [
-            "521110",
             "521140",
+            "521110",
             "141410",
-            "354705",
-            "524215"
+            "122405",
+            "142320"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -599,9 +599,9 @@
           "retornados_top5": [
             "521125",
             "862160",
-            "521120",
-            "253305",
-            "421125"
+            "421125",
+            "511220",
+            "420105"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -615,10 +615,10 @@
           ],
           "retornados_top5": [
             "622020",
-            "622115",
-            "612005",
             "621005",
-            "612125"
+            "612005",
+            "622115",
+            "341120"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -633,9 +633,9 @@
           "retornados_top5": [
             "622110",
             "612110",
+            "621005",
             "612005",
-            "622115",
-            "621005"
+            "622115"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -648,11 +648,11 @@
             "641005"
           ],
           "retornados_top5": [
-            "641015",
-            "725310",
             "641005",
-            "612005",
-            "622115"
+            "715145",
+            "711245",
+            "641015",
+            "725310"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -665,10 +665,10 @@
           ],
           "retornados_top5": [
             "623110",
-            "620115",
             "623120",
-            "613005",
-            "623015"
+            "620115",
+            "623105",
+            "623115"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -681,10 +681,10 @@
           ],
           "retornados_top5": [
             "223104",
-            "225210",
             "223115",
             "225125",
-            "223149"
+            "225120",
+            "225130"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -696,15 +696,15 @@
             "223208"
           ],
           "retornados_top5": [
-            "322405",
-            "322415",
             "223208",
             "223232",
+            "223272",
+            "223288",
             "223276"
           ],
-          "hit_at_1": false,
+          "hit_at_1": true,
           "hit_at_5": true,
-          "reciprocal_rank": 0.3333
+          "reciprocal_rank": 1.0
         },
         {
           "consulta": "profissional de enfermagem para cuidados de paciente",
@@ -714,11 +714,11 @@
             "322230"
           ],
           "retornados_top5": [
-            "322205",
             "322230",
+            "322205",
             "223505",
-            "515135",
-            "322215"
+            "322235",
+            "515135"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -732,11 +732,11 @@
             "331205"
           ],
           "retornados_top5": [
-            "231210",
-            "231205",
             "331205",
+            "231210",
             "232115",
-            "231105"
+            "231105",
+            "231205"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -751,9 +751,9 @@
           "retornados_top5": [
             "413110",
             "252210",
-            "254205",
-            "254305",
-            "251215"
+            "351110",
+            "351105",
+            "254410"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -769,7 +769,7 @@
             "413105",
             "351315",
             "142205",
-            "782310"
+            "517330"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -782,10 +782,10 @@
             "514225"
           ],
           "retornados_top5": [
-            "514225",
-            "514205",
             "514320",
+            "514225",
             "514120",
+            "514205",
             "514325"
           ],
           "hit_at_1": true,
@@ -801,10 +801,10 @@
           ],
           "retornados_top5": [
             "517330",
-            "517420",
-            "517410",
-            "517335",
-            "517320"
+            "410220",
+            "517305",
+            "517110",
+            "010110"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -818,10 +818,10 @@
           ],
           "retornados_top5": [
             "717020",
+            "318115",
             "318510",
             "214280",
-            "318115",
-            "711110"
+            "141305"
           ],
           "hit_at_1": true,
           "hit_at_5": true,
@@ -1013,39 +1013,39 @@
   "experimento_4_latencias": {
     "repeticoes": 7,
     "indexacao_catalogo_cbo": {
-      "mediana_ms": 359.064,
-      "p95_ms": 697.552,
-      "media_ms": 398.155,
-      "min_ms": 322.948,
-      "max_ms": 697.552
+      "mediana_ms": 947.19,
+      "p95_ms": 959.449,
+      "media_ms": 943.331,
+      "min_ms": 920.279,
+      "max_ms": 959.449
     },
     "busca_lexica_por_consulta": {
-      "mediana_ms": 14.093,
-      "p95_ms": 18.032,
-      "media_ms": 14.74,
-      "min_ms": 13.14,
-      "max_ms": 25.366
+      "mediana_ms": 30.536,
+      "p95_ms": 34.668,
+      "media_ms": 30.278,
+      "min_ms": 26.074,
+      "max_ms": 38.641
     },
     "busca_vetorial_384d_numpy_por_consulta": {
-      "mediana_ms": 0.961,
-      "p95_ms": 1.845,
-      "media_ms": 1.058,
-      "min_ms": 0.653,
-      "max_ms": 2.729
+      "mediana_ms": 1.787,
+      "p95_ms": 2.153,
+      "media_ms": 1.745,
+      "min_ms": 1.252,
+      "max_ms": 2.721
     },
     "busca_vetorial_384d_duckdb_sql_por_consulta": {
-      "mediana_ms": 6.036,
-      "p95_ms": 12.357,
-      "media_ms": 7.448,
-      "min_ms": 5.072,
-      "max_ms": 15.272
+      "mediana_ms": 11.868,
+      "p95_ms": 13.468,
+      "media_ms": 11.725,
+      "min_ms": 9.312,
+      "max_ms": 14.119
     },
     "text_to_sql_end_to_end_por_pergunta": {
-      "mediana_ms": 12.741,
-      "p95_ms": 91.877,
-      "media_ms": 33.528,
-      "min_ms": 5.098,
-      "max_ms": 122.597
+      "mediana_ms": 18.055,
+      "p95_ms": 117.018,
+      "media_ms": 37.451,
+      "min_ms": 9.203,
+      "max_ms": 126.138
     }
   }
 }
