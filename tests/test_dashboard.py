@@ -276,6 +276,68 @@ class DashboardTest(unittest.TestCase):
         })
         self.assertEqual(set(self.st.vega_lite_chart.call_args.args[0]["categoria"]), {"Homens", "Mulheres"})
 
+    def test_consulta_semantica_renderiza_ranking_serie_e_total(self) -> None:
+        df_rank = pd.DataFrame({
+            "chave": ["U", "K"],
+            "rotulo": ["U — Organismos internacionais", "K — Atividades financeiras"],
+            "admissoes": [100, 500],
+            "desligamentos": [90, 450],
+            "saldo": [10, 50],
+            "qtd_salarios_admissao": [95, 490],
+            "salario_medio_admissao": [6800.0, 3400.0],
+            "indice_fluxos_pareados_pct": [94.7, 94.7],
+        })
+        resp_rank = SimpleNamespace(
+            titulo_intencao="Maior Salário médio de admissão por Seção CNAE (Centro-Oeste · 2023–2026)",
+            ressalva_metodologica="Média ponderada.",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "ranking",
+                "label_dimensao": "Seção CNAE",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank, resp_rank)
+        self.assertEqual(kpi.call_count, 3)
+        self.st.bar_chart.assert_called_once()
+        self.st.dataframe.assert_called_once()
+
+        self.st.reset_mock()
+        resp_serie = SimpleNamespace(
+            titulo_intencao="Evolução de Saldo líquido por Ano",
+            ressalva_metodologica="",
+            filtros_aplicados={
+                "metrica_semantica": "saldo",
+                "titulo_metrica": "Saldo líquido",
+                "formato_metrica": "inteiro",
+                "operacao_semantica": "serie",
+                "label_dimensao": "Ano",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank, resp_serie)
+        self.assertEqual(kpi.call_count, 3)
+        self.st.line_chart.assert_called_once()
+
+        self.st.reset_mock()
+        resp_total = SimpleNamespace(
+            titulo_intencao="Salário médio de admissão (DF)",
+            ressalva_metodologica="",
+            filtros_aplicados={
+                "metrica_semantica": "salario_medio_admissao",
+                "titulo_metrica": "Salário médio de admissão",
+                "formato_metrica": "moeda",
+                "operacao_semantica": "total",
+                "label_dimensao": "Recorte",
+            },
+        )
+        with patch.object(dashboard, "render_kpi") as kpi:
+            dashboard.render_consulta_semantica(df_rank.iloc[:1].drop(columns=["chave"]), resp_total)
+        self.assertEqual(kpi.call_count, 4)
+        self.st.dataframe.assert_called_once()
+
 
 class KpisDashboardTest(unittest.TestCase):
     def setUp(self) -> None:

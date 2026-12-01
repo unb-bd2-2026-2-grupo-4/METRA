@@ -222,8 +222,8 @@ PERGUNTAS_EXEMPLO = [
     ("P3 · Capitais vs. Interior", "Qual é a diferença no saldo líquido e no salário médio entre as capitais e o interior?"),
     ("P4 · Rotatividade", "Os setores com maior rotatividade praticam salários médios mais baixos?"),
     ("P5 · Diferença por sexo", "Qual a diferença salarial entre homens e mulheres?"),
-    ("P5 · Escolaridade", "Como a escolaridade impacta o salário médio de admissão?"),
-    ("Recorte por cargo", "Qual a diferença salarial entre homens e mulheres para o cargo de professor?"),
+    ("Semântica · Maior salário", "Qual o maior salário?"),
+    ("Semântica · Cargo mais bem pago", "Qual profissão paga mais no Centro-Oeste?"),
     ("Teste de bloqueio", "DROP TABLE gold.fct_movimentacao;"),
 ]
 
@@ -1143,12 +1143,116 @@ def renderizar_resposta_geral(
         )
         if nova_resp is not None:
             resposta_auditoria = nova_resp
+    elif resposta.intencao == "consulta_semantica":
+        render_consulta_semantica(df_bruto, resposta)
     elif resposta.intencao == "cbo_ocupacao":
         render_visao_cbo_detalhada(df_bruto)
     else:
         st.dataframe(df_bruto, hide_index=True)
 
     render_auditoria_expander(resposta_auditoria)
+
+
+def _formatar_valor_metrica_semantica(valor: Any, formato: str, nome_metrica: str) -> str:
+    if formato == "moeda":
+        return fmt_moeda(valor)
+    if formato == "percentual":
+        return fmt_pct(valor)
+    return fmt_int(valor, com_sinal=(nome_metrica == "saldo"))
+
+
+def render_consulta_semantica(df_bruto: pd.DataFrame, resposta: RespostaTextToSQL) -> None:
+    """Renderiza respostas de consultas livres planejadas pela camada semântica única."""
+    filtros = resposta.filtros_aplicados or {}
+    metrica = str(filtros.get("metrica_semantica") or "saldo")
+    titulo_metrica = str(filtros.get("titulo_metrica") or metrica)
+    formato = str(filtros.get("formato_metrica") or "inteiro")
+    operacao = str(filtros.get("operacao_semantica") or "ranking")
+    label_dim = str(filtros.get("label_dimensao") or "Grupo")
+
+    st.markdown(f"#### {resposta.titulo_intencao}")
+    if resposta.ressalva_metodologica:
+        st.caption(resposta.ressalva_metodologica)
+
+    if operacao == "total" or len(df_bruto) == 1 and "chave" not in df_bruto.columns:
+        row = df_bruto.iloc[0]
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            render_kpi(
+                "Salário médio de admissão",
+                fmt_moeda(row.get("salario_medio_admissao")),
+                f"n = {fmt_int(row.get('qtd_salarios_admissao'))} salários válidos",
+            )
+        with c2:
+            render_kpi("Admissões", fmt_int(row.get("admissoes")), "Movimentações de entrada")
+        with c3:
+            render_kpi("Desligamentos", fmt_int(row.get("desligamentos")), "Movimentações de saída")
+        with c4:
+            render_kpi("Saldo líquido", fmt_int(row.get("saldo"), True), f"Índice fluxos: {fmt_pct(row.get('indice_fluxos_pareados_pct'))}")
+    elif operacao == "serie" and metrica in df_bruto.columns:
+        val_df = df_bruto.dropna(subset=[metrica])
+        if not val_df.empty:
+            pico = val_df.sort_values(metrica, ascending=False).iloc[0]
+            vale = val_df.sort_values(metrica, ascending=True).iloc[0]
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                render_kpi(f"Máximo ({titulo_metrica})", _formatar_valor_metrica_semantica(pico[metrica], formato, metrica), str(pico["rotulo"]))
+            with c2:
+                render_kpi(f"Mínimo ({titulo_metrica})", _formatar_valor_metrica_semantica(vale[metrica], formato, metrica), str(vale["rotulo"]))
+            with c3:
+                render_kpi("Períodos apurados", fmt_int(len(val_df)), f"{val_df['rotulo'].iloc[0]} a {val_df['rotulo'].iloc[-1]}")
+        st.write("")
+        if len(df_bruto) >= 2:
+            st.line_chart(
+                df_bruto.set_index("rotulo")[[metrica]].rename(columns={metrica: titulo_metrica}),
+                height=280,
+            )
+    else:
+        if metrica in df_bruto.columns:
+            primeiro = df_bruto.iloc[0]
+            segundo = df_bruto.iloc[1] if len(df_bruto) > 1 else None
+            c1, c2, c3 = st.columns(3)
+            with c1:
+                render_kpi(
+                    f"1º · {titulo_metrica}",
+                    _formatar_valor_metrica_semantica(primeiro[metrica], formato, metrica),
+                    str(primeiro["rotulo"])[:48],
+                )
+            with c2:
+                if segundo is not None:
+                    render_kpi(
+                        f"2º · {titulo_metrica}",
+                        _formatar_valor_metrica_semantica(segundo[metrica], formato, metrica),
+                        str(segundo["rotulo"])[:48],
+                    )
+                else:
+                    render_kpi("Admissões (1º)", fmt_int(primeiro.get("admissoes")), "Movimentações de entrada")
+            with c3:
+                render_kpi(
+                    "Grupos exibidos",
+                    fmt_int(len(df_bruto)),
+                    f"Dimensão: {label_dim}",
+                )
+            st.write("")
+            if len(df_bruto) >= 2:
+                df_plot = df_bruto.copy()
+                df_plot["_label"] = df_plot["rotulo"].astype(str).str.slice(0, 38)
+                st.bar_chart(
+                    df_plot.set_index("_label")[[metrica]].rename(columns={metrica: titulo_metrica}),
+                    height=280,
+                )
+
+    st.write("")
+    df_tab = pd.DataFrame({
+        label_dim: df_bruto["rotulo"],
+        "Admissões": df_bruto["admissoes"].map(fmt_int),
+        "Desligamentos": df_bruto["desligamentos"].map(fmt_int),
+        "Saldo líquido": df_bruto["saldo"].map(lambda v: fmt_int(v, True)),
+        "Salário médio": df_bruto["salario_medio_admissao"].map(fmt_moeda),
+        "Salários válidos": df_bruto["qtd_salarios_admissao"].map(fmt_int),
+        "Índice fluxos": df_bruto["indice_fluxos_pareados_pct"].map(fmt_pct),
+    })
+    st.dataframe(df_tab, hide_index=True)
 
 
 def render_visao_cbo_detalhada(df_bruto: pd.DataFrame) -> None:
@@ -1369,7 +1473,7 @@ def render_view_busca_cbo(
     with c3:
         render_kpi("Saldo líquido", fmt_int(ind_sel["saldo"], True), "Variação no período")
     with c4:
-        render_kpi("Score de similaridade", f"{top1.score:.3f}", f"Método: {top1.metodo}")
+        render_kpi("Score de similaridade", f"{top1.score * 100:.1f}% ({top1.score:.3f})", f"Método: {top1.metodo}")
 
     st.write("")
     tab_similares, tab_perfil, tab_geo = st.tabs([
@@ -1386,7 +1490,7 @@ def render_view_busca_cbo(
             linhas_tab.append({
                 "Código CBO": r.codigo_cbo,
                 "Título oficial": r.titulo_ocupacao,
-                "Score": f"{r.score:.3f}",
+                "Score": f"{r.score * 100:.1f}% ({r.score:.3f})",
                 "Admissões": fmt_int(d.get("admissoes", 0)),
                 "Desligamentos": fmt_int(d.get("desligamentos", 0)),
                 "Saldo": fmt_int(d.get("saldo", 0), True),
