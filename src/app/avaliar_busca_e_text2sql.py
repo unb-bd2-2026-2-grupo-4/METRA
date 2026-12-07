@@ -151,25 +151,54 @@ order by ranking_admissoes, codigo_secao
 """
 
 SQL_REF_CBO_CAMINHONEIRO = """
+with resumo as (
+    select
+        c.codigo_cbo,
+        c.titulo_ocupacao,
+        c.is_cadastro_oficial,
+        coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1), 0) as admissoes,
+        coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = -1), 0) as desligamentos,
+        coalesce(sum(f.saldo_movimentacao), 0) as saldo,
+        coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1 and f.salario_valido), 0) as qtd_salarios_admissao,
+        sum(case when f.saldo_movimentacao = 1 and f.salario_valido then f.salario_mensal else 0 end)
+            / nullif(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1 and f.salario_valido), 0) as salario_medio_admissao
+    from gold.dim_cbo c
+    left join gold.fct_movimentacao f
+        on c.codigo_cbo = f.codigo_cbo
+       and f.is_identificado
+       and f.is_centro_oeste
+       and f.ano between 2023 and 2026
+    where c.codigo_cbo in ('782505', '711205', '782510')
+    group by c.codigo_cbo, c.titulo_ocupacao, c.is_cadastro_oficial
+), salarios_cbo as (
+    select
+        f.codigo_cbo,
+        quantile_cont(f.salario_mensal, 0.50) as salario_mediano,
+        max(f.salario_mensal) as salario_maximo
+    from gold.fct_movimentacao f
+    where f.is_identificado
+      and f.is_centro_oeste
+      and f.ano between 2023 and 2026
+      and f.codigo_cbo in ('782505', '711205', '782510')
+      and f.saldo_movimentacao = 1
+      and f.salario_valido
+    group by f.codigo_cbo
+    having count(f.id_movimentacao) >= 5
+)
 select
-    c.codigo_cbo,
-    c.titulo_ocupacao,
-    c.is_cadastro_oficial,
-    coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1), 0) as admissoes,
-    coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = -1), 0) as desligamentos,
-    coalesce(sum(f.saldo_movimentacao), 0) as saldo,
-    coalesce(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1 and f.salario_valido), 0) as qtd_salarios_admissao,
-    sum(case when f.saldo_movimentacao = 1 and f.salario_valido then f.salario_mensal else 0 end)
-        / nullif(count(f.id_movimentacao) filter (where f.saldo_movimentacao = 1 and f.salario_valido), 0) as salario_medio_admissao
-from gold.dim_cbo c
-left join gold.fct_movimentacao f
-    on c.codigo_cbo = f.codigo_cbo
-   and f.is_identificado
-   and f.is_centro_oeste
-   and f.ano between 2023 and 2026
-where c.codigo_cbo in ('782510', '782505', '711205')
-group by c.codigo_cbo, c.titulo_ocupacao, c.is_cadastro_oficial
-order by admissoes desc, c.codigo_cbo asc
+    r.codigo_cbo,
+    r.titulo_ocupacao,
+    r.is_cadastro_oficial,
+    r.admissoes,
+    r.desligamentos,
+    r.saldo,
+    r.qtd_salarios_admissao,
+    r.salario_medio_admissao,
+    s.salario_mediano,
+    s.salario_maximo
+from resumo r
+left join salarios_cbo s on r.codigo_cbo = s.codigo_cbo
+order by case r.codigo_cbo when '782505' then 0 when '711205' then 1 when '782510' then 2 else 999 end, r.admissoes desc, r.codigo_cbo asc
 """
 
 PERGUNTAS_TEXT_TO_SQL_SUPORTADAS: tuple[tuple[str, str, str], ...] = (

@@ -17,6 +17,7 @@ o schema `gold` do DuckDB, garantindo:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from functools import lru_cache
 import re
 from typing import Any, Iterable
 
@@ -113,7 +114,89 @@ NOMES_CARGOS_EXPLICITOS: tuple[str, ...] = (
     "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
 )
 
-SCORE_MINIMO_OCUPACAO_IMPLICITA = 0.40
+SCORE_MINIMO_OCUPACAO_IMPLICITA = 0.45
+
+UFS_FORA_DO_RECORTE: frozenset[str] = frozenset(
+    "AC AL AP AM BA CE ES MA MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split()
+)
+LOCAIS_FORA_DO_RECORTE: tuple[str, ...] = (
+    "acre", "alagoas", "amapa", "amazonas", "bahia", "ceara", "espirito santo",
+    "maranhao", "minas gerais", "paraiba", "parana", "pernambuco", "piaui",
+    "rio de janeiro", "rio grande do norte", "rio grande do sul", "rondonia",
+    "roraima", "santa catarina", "sao paulo", "sergipe", "tocantins",
+    "rio branco", "maceio", "macapa", "manaus", "salvador", "fortaleza",
+    "sao luis", "belo horizonte", "belem", "joao pessoa", "curitiba",
+    "recife", "teresina", "porto alegre", "porto velho", "boa vista",
+    "florianopolis", "aracaju", "brasil",
+    "regiao norte", "regiao nordeste", "regiao sudeste", "regiao sul",
+)
+
+REMOVER_OCUPACAO: frozenset[str] = frozenset({
+    "qual", "quais", "quanto", "quantos", "quantas", "como", "esta", "estao", "onde", "quem",
+    "o", "a", "os", "as", "de", "do", "da", "dos", "das", "em", "no", "na",
+    "nos", "nas", "para", "por", "com", "sem", "sob", "sobre", "e", "ou", "um", "uma", "uns", "umas",
+    "que", "foi", "foram", "sao", "ser", "este", "neste", "nesta", "nesse", "nessa",
+    "quero", "queria", "gostaria", "preciso", "pode", "poderia", "saber", "ver",
+    "diga", "diz", "fale", "falar", "me", "lista", "traga", "trazer",
+    "busque", "buscar", "procure", "procurar", "encontre", "encontrar",
+    "descubra", "descobrir", "entender", "avaliar", "analise", "analisar",
+    "verifique", "verificar", "consulte", "consultar", "responda", "responder", "ache", "achar",
+    "todo", "toda", "todos", "todas", "cada", "qualquer", "algum", "alguma", "alguns", "algumas",
+    "outro", "outra", "outros", "outras", "dentre", "dentro", "fora", "aqui", "la",
+    "desse", "dessa", "desses", "dessas", "deste", "desta", "destes", "destas", "nesses", "nessas",
+    "nao", "sim", "so", "apenas", "somente", "ja", "ainda", "muito", "muita", "muitos", "muitas",
+    "pouco", "pouca", "poucos", "poucas", "mesmo", "mesma", "ate", "desde", "durante", "contra",
+    "eu", "voce", "vc", "acha", "pra", "pro", "pros", "pras", "isso", "isto", "aquilo",
+    "salario", "salarios", "medio", "medios", "media", "medias",
+    "remuneracao", "remuneracoes", "renda", "saldo", "saldos", "liquido", "liquidos", "liquida", "liquidas",
+    "real", "reais", "bruto", "brutos", "individual", "individuais", "isolado", "isolados",
+    "exato", "exatos", "absoluto", "absolutos", "absoluta", "absolutas",
+    "registrado", "registrados", "registrada", "registradas", "declarado", "declarados",
+    "efetivo", "efetivos", "teto", "piso", "extremo", "extremos", "extrema", "extremas",
+    "valor", "valores", "mediana", "mediano", "medianos", "percentil", "percentis",
+    "quantil", "quantis", "quartil", "quartis", "distribuicao",
+    "p10", "p25", "p50", "p75", "p90", "p95", "p99", "max", "min",
+    "valido", "validos", "valida", "validas", "inicial", "iniciais",
+    "mercado", "formal", "base", "dados", "caged", "metra", "nacional", "brasil",
+    "admissoes", "admissao", "admitidos", "admitidas", "admitiu", "admitiram",
+    "contratacoes", "contratacao", "contratou", "contrataram", "contrata", "contratam",
+    "contratado", "contratada", "contratados", "contratadas", "contratar",
+    "demissoes", "demissao", "demitiu", "demitiram", "demite", "demitem",
+    "demitido", "demitida", "demitidos", "demitidas", "demitir",
+    "desligamentos", "desligamento", "desligados", "desligadas",
+    "movimentacoes", "emprego", "empregos", "vaga", "vagas", "postos", "indicadores",
+    "criados", "gerados", "criou", "gerou", "geracao", "criacao", "cresce", "cresceu", "cresceram", "crescimento", "expansao",
+    "centro", "oeste", "distrito", "federal", "goias", "mato", "grosso", "sul",
+    "brasilia", "goiania", "cuiaba", "campo", "grande", "regiao",
+    "estado", "estados", "uf", "ufs", "cidade", "cidades", "municipio", "municipios",
+    "df", "go", "mt", "ms", "2023", "2024", "2025", "2026",
+    "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes", "cbo", "cbos",
+    "profissionais", "pessoas",
+    "paga", "pagam", "pagou", "pagar", "pago", "pagos", "pagas",
+    "ganha", "ganham", "ganho", "ganhar", "ganhando", "recebe", "recebem", "recebeu", "recebendo",
+    "tem", "teve", "houve", "diferenca", "diferencas", "salarial", "salariais", "entre",
+    "maior", "maiores", "menor", "menores", "maximo", "maxima", "maximos", "maximas",
+    "minimo", "minima", "minimos", "minimas", "melhor", "melhores", "pior", "piores",
+    "mais", "menos", "bem", "alto", "alta", "altos", "altas", "baixo", "baixa", "baixos", "baixas",
+    "top", "ranking", "rank", "ordene", "ordenar", "classificacao", "lider", "lidera", "pico", "recorde",
+    "compare", "comparar", "comparacao", "comparativo", "vs", "versus",
+    "evolucao", "evoluiu", "serie", "historico", "tendencia", "total", "soma", "somam",
+    "mostre", "mostrar", "informe", "informar", "liste", "listar", "calcule", "calcular", "exiba",
+    "homem", "mulher", "homens", "mulheres", "sexo", "genero", "masculino", "feminino",
+    "raca", "racas", "cor", "etnia", "branco", "branca", "brancos", "brancas",
+    "preto", "preta", "pretos", "pretas", "pardo", "parda", "pardos", "pardas",
+    "negro", "negra", "negros", "negras", "indigena", "indigenas", "amarelo", "amarela", "amarelos", "amarelas",
+    "escolaridade", "instrucao", "grau", "formacao", "ensino", "superior", "fundamental",
+    "completo", "incompleto", "mestrado", "doutorado", "graduacao", "analfabeto",
+    "impacta", "impacto", "idade", "idades", "faixa", "faixas", "etaria", "etarias", "jovens", "idosos",
+    "capital", "capitais", "interior", "sazonalidade", "sazonal", "mes", "meses",
+    "competencia", "competencias", "ano", "anos", "mensal", "anual", "ao", "longo",
+    "rotatividade", "turnover", "taxa", "indice", "fluxos", "pareados",
+    "setor", "setores", "economico", "economicos", "cnae", "secao", "secoes", "ramo", "segmento",
+    "ultimos", "ultimas", "primeiro", "primeira", "primeiros", "primeiras", "principal", "principais",
+    "12", "existe", "praticam", "perfil", "sociodemografico", "demografico", "nivel", "abaixo",
+    "dois", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
+})
 
 NUMEROS_POR_EXTENSO: dict[str, int] = {
     "dois": 2, "duas": 2, "tres": 3, "quatro": 4, "cinco": 5,
@@ -1360,6 +1443,8 @@ def _detectar_distribuicao_salarial(
         ):
             agrupamento = "ano"
             agrupamento_label = "Ano"
+        else:
+            termo_ocupacao = _extrair_sujeito_ocupacao_aberto(pergunta)
 
     match_top = re.search(r"\btop\s*(\d{1,2})\b", norm) or re.search(
         r"\b(\d{1,2}|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)\s+"
@@ -1561,6 +1646,10 @@ def _gerar_sql_cbo(codigos_cbo: list[str], filtros: dict[str, Any]) -> str:
         clausulas_f.append(f"f.codigo_secao = '{str(filtros['codigo_secao']).upper()}'")
     cond_f = " and ".join(clausulas_f)
 
+    ordem_cbo_sql = " ".join(
+        f"when '{c.zfill(6)}' then {idx}" for idx, c in enumerate(codigos_cbo)
+    )
+
     return f"""with resumo as (
     select
         c.codigo_cbo,
@@ -1589,6 +1678,7 @@ def _gerar_sql_cbo(codigos_cbo: list[str], filtros: dict[str, Any]) -> str:
       and f.saldo_movimentacao = 1
       and f.salario_valido
     group by f.codigo_cbo
+    having count(f.id_movimentacao) >= 5
 )
 select
     r.codigo_cbo,
@@ -1603,7 +1693,21 @@ select
     s.salario_maximo
 from resumo r
 left join salarios_cbo s on r.codigo_cbo = s.codigo_cbo
-order by r.admissoes desc, r.codigo_cbo asc"""
+order by case r.codigo_cbo {ordem_cbo_sql} else 999 end, r.admissoes desc, r.codigo_cbo asc"""
+
+
+def _pede_local_fora_do_recorte(texto: str, norm: str) -> bool:
+    """Detecta menção a UF, capital ou região fora da cobertura do Centro-Oeste (DF, GO, MS, MT)."""
+    siglas = re.findall(r"\b[A-Z]{2}\b", texto)
+    if any(s != "SE" and s in UFS_FORA_DO_RECORTE for s in siglas):
+        return True
+    if re.search(r"\b(?:[Ee][Mm]|[Nn][OoAa])\s+SE\b", texto):
+        return True
+    if re.search(r"(?:^|[^\w])pará(?=$|[^\w])", texto, flags=re.IGNORECASE):
+        return True
+    if re.search(r"\b(?:em|no|na|de|do|da)\s+(?:ac|ap|ba|ce|es|mg|pb|pi|pr|rj|rn|ro|rr|rs|sc|sp)\b", norm):
+        return True
+    return _contem_termo(norm, LOCAIS_FORA_DO_RECORTE)
 
 
 def _detectar_violacao_ou_fora_escopo(pergunta: str) -> tuple[str | None, str | None]:
@@ -1669,7 +1773,24 @@ def _detectar_violacao_ou_fora_escopo(pergunta: str) -> tuple[str | None, str | 
             "(PNAD/IBGE), previsões futuras ou probabilidade individual de recolocação.",
         )
 
+    # 4. Recorte geográfico fora do Centro-Oeste (evita responder média do Centro-Oeste para SP/RJ/BA etc.)
+    if _pede_local_fora_do_recorte(bruto, norm):
+        return (
+            "nao_suportada",
+            "Recorte geográfico fora da cobertura do METRA: a base analítica Gold cobre exclusivamente "
+            "a Região Centro-Oeste (DF, GO, MS e MT).",
+        )
+
     return None, None
+
+
+def _filtrar_ocupacoes_relevantes(resultados: list[Any]) -> list[Any]:
+    """Mantém o top-1 e descarta vizinhos secundários ruidosos ou distantes da ocupação principal."""
+    if len(resultados) <= 1:
+        return list(resultados)
+    top1 = resultados[0]
+    limiar = 0.75 if top1.score >= 0.999 else max(SCORE_MINIMO_OCUPACAO_IMPLICITA, top1.score - 0.25)
+    return [top1] + [r for r in resultados[1:] if r.score >= limiar]
 
 
 def _tem_cargo_explicito_ou_cbo(pergunta: str) -> bool:
@@ -1707,79 +1828,88 @@ def _extrair_termo_ocupacao(pergunta: str) -> str | None:
             return None
 
     # Remove palavras de comando, métricas, eixos demográficos e recortes geográficos para isolar a profissão
-    remover = {
-        "qual", "quais", "quanto", "quantos", "quantas", "como", "esta", "estao", "onde", "quem",
-        "o", "a", "os", "as", "de", "do", "da", "dos", "das", "em", "no", "na",
-        "nos", "nas", "para", "por", "com", "sem", "sob", "sobre", "e", "ou", "um", "uma", "uns", "umas",
-        "que", "foi", "foram", "sao", "ser", "este", "neste", "nesta", "nesse", "nessa",
-        "quero", "queria", "gostaria", "preciso", "pode", "poderia", "saber", "ver",
-        "diga", "diz", "fale", "falar", "me", "lista", "traga", "trazer",
-        "busque", "buscar", "procure", "procurar", "encontre", "encontrar",
-        "descubra", "descobrir", "entender", "avaliar", "analise", "analisar",
-        "verifique", "verificar", "consulte", "consultar", "responda", "responder", "ache", "achar",
-        "todo", "toda", "todos", "todas", "cada", "qualquer", "algum", "alguma", "alguns", "algumas",
-        "outro", "outra", "outros", "outras", "dentre", "dentro", "fora", "aqui", "la",
-        "desse", "dessa", "desses", "dessas", "deste", "desta", "destes", "destas", "nesses", "nessas",
-        "nao", "sim", "so", "apenas", "somente", "ja", "ainda", "muito", "muita", "muitos", "muitas",
-        "pouco", "pouca", "poucos", "poucas", "mesmo", "mesma", "ate", "desde", "durante", "contra",
-        "eu", "voce", "vc", "acha", "pra", "pro", "pros", "pras", "isso", "isto", "aquilo",
-        "salario", "salarios", "medio", "medios", "media", "medias",
-        "remuneracao", "remuneracoes", "renda", "saldo", "saldos", "liquido", "liquidos", "liquida", "liquidas",
-        "real", "reais", "bruto", "brutos", "individual", "individuais", "isolado", "isolados",
-        "exato", "exatos", "absoluto", "absolutos", "absoluta", "absolutas",
-        "registrado", "registrados", "registrada", "registradas", "declarado", "declarados",
-        "efetivo", "efetivos", "teto", "piso", "extremo", "extremos", "extrema", "extremas",
-        "valor", "valores", "mediana", "mediano", "medianos", "percentil", "percentis",
-        "quantil", "quantis", "quartil", "quartis", "distribuicao",
-        "p10", "p25", "p50", "p75", "p90", "p95", "p99", "max", "min",
-        "valido", "validos", "valida", "validas", "inicial", "iniciais",
-        "mercado", "formal", "base", "dados", "caged", "metra", "nacional", "brasil",
-        "admissoes", "admissao", "admitidos", "admitidas", "admitiu", "admitiram",
-        "contratacoes", "contratacao", "contratou", "contrataram", "contrata", "contratam",
-        "contratado", "contratada", "contratados", "contratadas", "contratar",
-        "demissoes", "demissao", "demitiu", "demitiram", "demite", "demitem",
-        "demitido", "demitida", "demitidos", "demitidas", "demitir",
-        "desligamentos", "desligamento", "desligados", "desligadas",
-        "movimentacoes", "emprego", "empregos", "vaga", "vagas", "postos", "indicadores",
-        "criados", "gerados", "criou", "gerou", "geracao", "criacao", "cresce", "cresceu", "cresceram", "crescimento", "expansao",
-        "centro", "oeste", "distrito", "federal", "goias", "mato", "grosso", "sul",
-        "brasilia", "goiania", "cuiaba", "campo", "grande", "regiao",
-        "estado", "estados", "uf", "ufs", "cidade", "cidades", "municipio", "municipios",
-        "df", "go", "mt", "ms", "2023", "2024", "2025", "2026",
-        "ocupacao", "ocupacoes", "cargo", "cargos", "profissao", "profissoes", "cbo", "cbos",
-        "profissionais", "pessoas",
-        "paga", "pagam", "pagou", "pagar", "pago", "pagos", "pagas",
-        "ganha", "ganham", "ganho", "ganhar", "ganhando", "recebe", "recebem", "recebeu", "recebendo",
-        "tem", "teve", "houve", "diferenca", "diferencas", "salarial", "salariais", "entre",
-        "maior", "maiores", "menor", "menores", "maximo", "maxima", "maximos", "maximas",
-        "minimo", "minima", "minimos", "minimas", "melhor", "melhores", "pior", "piores",
-        "mais", "menos", "bem", "alto", "alta", "altos", "altas", "baixo", "baixa", "baixos", "baixas",
-        "top", "ranking", "rank", "ordene", "ordenar", "classificacao", "lider", "lidera", "pico", "recorde",
-        "compare", "comparar", "comparacao", "comparativo", "vs", "versus",
-        "evolucao", "evoluiu", "serie", "historico", "tendencia", "total", "soma", "somam",
-        "mostre", "mostrar", "informe", "informar", "liste", "listar", "calcule", "calcular", "exiba",
-        "homem", "mulher", "homens", "mulheres", "sexo", "genero", "masculino", "feminino",
-        "raca", "racas", "cor", "etnia", "branco", "branca", "brancos", "brancas",
-        "preto", "preta", "pretos", "pretas", "pardo", "parda", "pardos", "pardas",
-        "negro", "negra", "negros", "negras", "indigena", "indigenas", "amarelo", "amarela", "amarelos", "amarelas",
-        "escolaridade", "instrucao", "grau", "formacao", "ensino", "superior", "fundamental",
-        "completo", "incompleto", "mestrado", "doutorado", "graduacao", "analfabeto",
-        "impacta", "impacto", "idade", "idades", "faixa", "faixas", "etaria", "etarias", "jovens", "idosos",
-        "capital", "capitais", "interior", "sazonalidade", "sazonal", "mes", "meses",
-        "competencia", "competencias", "ano", "anos", "mensal", "anual", "ao", "longo",
-        "rotatividade", "turnover", "taxa", "indice", "fluxos", "pareados",
-        "setor", "setores", "economico", "economicos", "cnae", "secao", "secoes", "ramo", "segmento",
-        "ultimos", "ultimas", "primeiro", "primeira", "primeiros", "primeiras", "principal", "principais",
-        "12", "existe", "praticam", "perfil", "sociodemografico", "demografico", "nivel", "abaixo",
-        "dois", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez",
-    }
     tokens_restantes = [
         t for t in norm.split()
-        if t not in remover and not (t.isdigit() and len(t) != 6)
+        if t not in REMOVER_OCUPACAO and not (t.isdigit() and len(t) != 6)
     ]
     if not tokens_restantes:
         return None
     return " ".join(tokens_restantes)
+
+
+@lru_cache(maxsize=1)
+def _tokens_semanticos_conhecidos() -> frozenset[str]:
+    """Vocabulário completo conhecido (métricas, dimensões, setores e conectivos) para detectar sujeitos residuais."""
+    conhecidos: set[str] = set(REMOVER_OCUPACAO)
+    for metrica in _catalogo_metricas().values():
+        for sin in metrica.sinonimos:
+            conhecidos.update(normalizar_texto(sin).split())
+    for dim in _catalogo_dimensoes().values():
+        for sin in dim.sinonimos:
+            conhecidos.update(normalizar_texto(sin).split())
+    for _, termos_set in TERMOS_SETORIAIS:
+        for termo in termos_set:
+            conhecidos.update(normalizar_texto(termo).split())
+    conhecidos.update({
+        "panorama", "resumo", "visao", "situacao", "cenario", "hoje", "atualmente", "agora",
+        "periodo", "subiu", "caiu", "aumentou", "diminuiu", "melhorou", "piorou",
+        "variacao", "variou", "mudou", "regioes", "trabalho", "trabalham", "trabalha", "trabalhar",
+        "alguem", "dia", "dias", "semana", "semanas", "trimestre", "semestre",
+        "janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho",
+        "agosto", "setembro", "outubro", "novembro", "dezembro",
+        "clt", "carteira", "assinada", "vinculo", "vinculos", "posto",
+        "economia", "economica", "setorial", "regional", "estadual", "municipal", "distrital",
+        "totais", "geral", "gerais", "numero", "numeros", "quantidade", "volume", "dado", "informacao",
+        "novo", "nova", "novos", "novas", "formais", "passado", "atual", "recente", "recentes",
+        "ultimo", "ultima", "existem", "era", "eram", "esteve", "sendo", "ter", "tendo",
+        "fazer", "faz", "fazem", "fez", "fizeram", "dar", "deu", "deram", "ir", "vai", "vao",
+        "porque", "quando", "se", "mas", "porem", "tambem", "alem", "bom", "boa", "ruim", "ruins",
+        "relacao", "efeito", "media", "medias", "mensais", "anuais",
+    })
+    return frozenset(conhecidos)
+
+
+def _extrair_sujeito_ocupacao_aberto(pergunta: str) -> str | None:
+    """Detecta sujeito/ocupação fora da lista fixa (ex.: 'jogador de futebol', 'biólogo', 'astronauta').
+
+    Evita que perguntas sobre ocupações não listadas ou termos inexistentes sejam descartados
+    silenciosamente e respondidos com a média geral do Centro-Oeste.
+    """
+    norm = normalizar_texto(pergunta)
+    if not norm:
+        return None
+    if not _contem_termo(
+        norm,
+        (
+            "ganha", "ganham", "ganhar", "recebe", "recebem", "paga", "pagam",
+            "salario", "salarios", "salarial", "remuneracao", "renda",
+            "admissoes", "contratacoes", "demissoes", "desligamentos", "saldo",
+            "emprego", "empregos", "vagas",
+        ),
+    ):
+        return None
+
+    # Remove frases multi-palavra de recortes conhecidos antes de inspecionar tokens residuais
+    limpo = norm
+    for _, termos_set in TERMOS_SETORIAIS:
+        for termo in termos_set:
+            if " " in termo:
+                limpo = re.sub(rf"\b{re.escape(termo)}\b", " ", limpo)
+    for frase in (*TERMOS_ESCOLARIDADE_PERFIL, *TERMOS_RACA_PERFIL):
+        if " " in frase:
+            limpo = re.sub(rf"\b{re.escape(frase)}\b", " ", limpo)
+    for termo_cap, _, _, _ in CAPITAIS_NOMEADAS:
+        if " " in termo_cap:
+            limpo = re.sub(rf"\b{re.escape(termo_cap)}\b", " ", limpo)
+
+    conhecidos = _tokens_semanticos_conhecidos()
+    tokens_residuais = [
+        t for t in limpo.split()
+        if t not in conhecidos and not (t.isdigit() and len(t) != 6)
+    ]
+    if not tokens_residuais:
+        return None
+    return " ".join(tokens_residuais)
 
 
 class AssistenteTextToSQL:
@@ -1851,8 +1981,19 @@ class AssistenteTextToSQL:
         if _extrair_termo_ocupacao(pergunta) is not None:
             return "cbo_ocupacao"
 
+        # Consulta livre com sujeito/ocupação fora da lista fixa (ex.: "jogador de futebol", "biólogo", "astronauta"):
+        # resolve via índice vetorial CBO (e recusa com transparência se abaixo do limiar, sem cair na média geral)
+        sujeito_aberto = _extrair_sujeito_ocupacao_aberto(pergunta)
+        plano_sem = planejar_consulta_semantica(pergunta)
+        if sujeito_aberto is not None and (
+            plano_sem is None
+            or plano_sem["dimensao"] is None
+            or plano_sem.get("dimensao_implicita")
+        ):
+            return "cbo_ocupacao"
+
         # Consulta livre governada pela camada semântica (metricas.yml + ranking oficial por CBO)
-        if planejar_consulta_semantica(pergunta) is not None:
+        if plano_sem is not None:
             return "consulta_semantica"
 
         # P4 (rotatividade geral sem superlativo/operação semântica)
@@ -1937,15 +2078,16 @@ class AssistenteTextToSQL:
         resultados_cbo_pre: list[Any] | None = None
         plano_semantico: dict[str, Any] | None = None
 
-        # Salvaguarda de confiança para cbo_ocupacao implícita (evita retornar ocupação aleatória com ~20%):
-        # se não há código CBO nem nome explícito de cargo e o score top-1 ficar abaixo do limiar, redireciona
-        # para consulta_semantica quando aplicável ou recusa com transparência.
+        # Salvaguarda de confiança para cbo_ocupacao implícita ou aberta (evita retornar ocupação aleatória com ~25%
+        # ou descartar silenciosamente o cargo e devolver a média geral do Centro-Oeste):
         if (
             intencao == "cbo_ocupacao"
             and not codigos_cbo_override
             and not (filtro_cargo or "").strip()
         ):
-            termo_pre = _extrair_termo_ocupacao(texto) or texto
+            termo_explicito = _extrair_termo_ocupacao(texto)
+            sujeito_aberto = None if termo_explicito is not None else _extrair_sujeito_ocupacao_aberto(texto)
+            termo_pre = termo_explicito or sujeito_aberto or texto
             indice_pre = self._obter_indice(conn)
             resultados_cbo_pre = indice_pre.buscar_semantico(termo_pre, top_k=top_k_cbo, apenas_oficiais=True)
             if not resultados_cbo_pre:
@@ -1953,12 +2095,22 @@ class AssistenteTextToSQL:
             if not _tem_cargo_explicito_ou_cbo(texto) and (
                 not resultados_cbo_pre or resultados_cbo_pre[0].score < SCORE_MINIMO_OCUPACAO_IMPLICITA
             ):
-                plano_fallback = planejar_consulta_semantica(texto, filtros)
-                if plano_fallback is not None:
+                plano_fallback = planejar_consulta_semantica(texto, filtros) if sujeito_aberto is None else None
+                if (
+                    plano_fallback is not None
+                    and plano_fallback["dimensao"] is not None
+                    and not plano_fallback.get("dimensao_implicita")
+                ):
                     intencao = "consulta_semantica"
                     plano_semantico = plano_fallback
                     resultados_cbo_pre = None
                 else:
+                    melhor_score_txt = (
+                        f" (similaridade máxima de {resultados_cbo_pre[0].score * 100:.1f}%, "
+                        f"abaixo do limiar mínimo de {int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%)"
+                        if resultados_cbo_pre
+                        else ""
+                    )
                     return RespostaTextToSQL(
                         pergunta_original=texto,
                         suportada=False,
@@ -1967,17 +2119,19 @@ class AssistenteTextToSQL:
                         filtros_aplicados=filtros,
                         formula_metrica="N/A",
                         ressalva_metodologica=(
-                            f"Nenhuma ocupação CBO atingiu o limiar mínimo de similaridade "
-                            f"({int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%) para o termo '{termo_pre}'."
+                            f"Nenhuma ocupação oficial CBO 2002 atingiu o limiar de confiança "
+                            f"({int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%) para '{termo_pre}'{melhor_score_txt}. "
+                            "Por governança, o assistente não substitui silenciosamente uma ocupação não localizada "
+                            "pela média geral do Centro-Oeste."
                         ),
                         sql_gerado="",
                         colunas=[],
                         linhas=[],
                         ocupacoes_resolvidas=[],
                         motivo_recusa=(
-                            f"Não foi possível associar '{termo_pre}' com segurança a uma ocupação CBO 2002. "
-                            "Informe o nome do cargo (ex.: programador, enfermeiro, professor), o código CBO de "
-                            "6 dígitos ou peça um ranking geral (ex.: 'Qual profissão paga mais?')."
+                            f"Não foi possível identificar a ocupação '{termo_pre}' no catálogo oficial CBO 2002 "
+                            f"com confiança mínima{melhor_score_txt}. Informe o título da ocupação na CBO, o código "
+                            "CBO de 6 dígitos ou pergunte por indicadores gerais (por UF, setor CNAE ou ranking de profissões)."
                         ),
                     )
 
@@ -2015,7 +2169,15 @@ class AssistenteTextToSQL:
                 )
             )
         ):
-            termo_cbo_composto = (filtro_cargo or "").strip() or _extrair_termo_ocupacao(texto)
+            termo_cbo_composto = (
+                (filtro_cargo or "").strip()
+                or _extrair_termo_ocupacao(texto)
+                or (
+                    plano_distribuicao.get("termo_ocupacao")
+                    if (intencao == "distribuicao_salarial" and plano_distribuicao is not None)
+                    else None
+                )
+            )
             if codigos_cbo_override:
                 indice = self._obter_indice(conn)
                 mapa_reg = {r.codigo_cbo: r for r in indice.registros}
@@ -2041,7 +2203,41 @@ class AssistenteTextToSQL:
                 res_cbo = indice.buscar_semantico(termo_cbo_composto, top_k=top_k_cbo, apenas_oficiais=True)
                 if not res_cbo:
                     res_cbo = indice.buscar_semantico(termo_cbo_composto, top_k=top_k_cbo, apenas_oficiais=False)
+                if (
+                    intencao == "distribuicao_salarial"
+                    and not (filtro_cargo or "").strip()
+                    and not _tem_cargo_explicito_ou_cbo(texto)
+                    and (not res_cbo or res_cbo[0].score < SCORE_MINIMO_OCUPACAO_IMPLICITA)
+                ):
+                    melhor_score_txt = (
+                        f" (similaridade máxima de {res_cbo[0].score * 100:.1f}%, "
+                        f"abaixo do limiar mínimo de {int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%)"
+                        if res_cbo
+                        else ""
+                    )
+                    return RespostaTextToSQL(
+                        pergunta_original=texto,
+                        suportada=False,
+                        intencao="nao_suportada",
+                        titulo_intencao="Ocupação CBO não identificada com confiança mínima",
+                        filtros_aplicados=filtros,
+                        formula_metrica="N/A",
+                        ressalva_metodologica=(
+                            f"Nenhuma ocupação oficial CBO 2002 atingiu o limiar de confiança "
+                            f"({int(SCORE_MINIMO_OCUPACAO_IMPLICITA * 100)}%) para '{termo_cbo_composto}'{melhor_score_txt}."
+                        ),
+                        sql_gerado="",
+                        colunas=[],
+                        linhas=[],
+                        ocupacoes_resolvidas=[],
+                        motivo_recusa=(
+                            f"Não foi possível identificar a ocupação '{termo_cbo_composto}' no catálogo CBO 2002"
+                            f"{melhor_score_txt}. Por governança, o assistente não devolve a distribuição geral "
+                            "do Centro-Oeste no lugar de um cargo não localizado."
+                        ),
+                    )
                 if res_cbo:
+                    res_cbo = _filtrar_ocupacoes_relevantes(res_cbo)
                     ocupacoes_resolvidas = [r.to_dict() for r in res_cbo]
                     filtros["codigos_cbo"] = [r.codigo_cbo for r in res_cbo]
                     filtros["termo_ocupacao"] = termo_cbo_composto
@@ -2242,7 +2438,12 @@ class AssistenteTextToSQL:
                 )
             ressalva = " ".join(notas_ressalva) or "Métricas compiladas diretamente da camada semântica Gold."
         elif intencao == "cbo_ocupacao":
-            termo_cbo = (filtro_cargo or "").strip() or _extrair_termo_ocupacao(texto) or texto
+            termo_cbo = (
+                (filtro_cargo or "").strip()
+                or _extrair_termo_ocupacao(texto)
+                or _extrair_sujeito_ocupacao_aberto(texto)
+                or texto
+            )
             indice = self._obter_indice(conn)
             if codigos_cbo_override:
                 mapa_reg = {r.codigo_cbo: r for r in indice.registros}
@@ -2285,6 +2486,7 @@ class AssistenteTextToSQL:
                         ocupacoes_resolvidas=[],
                         motivo_recusa="Não foram encontradas ocupações CBO compatíveis com o termo informado.",
                     )
+                resultados_cbo = _filtrar_ocupacoes_relevantes(resultados_cbo)
                 ocupacoes_resolvidas = [r.to_dict() for r in resultados_cbo]
                 filtros["codigos_cbo"] = [r.codigo_cbo for r in resultados_cbo]
                 filtros["termo_ocupacao"] = termo_cbo

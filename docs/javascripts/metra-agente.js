@@ -147,6 +147,10 @@
     "recepcionista", "secretaria", "acougueiro", "padeiro", "motoboy",
     "cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "cuidador",
     "jornalista", "designer", "corretor", "corretor de imoveis", "personal trainer", "piloto",
+    "jogador de futebol", "futebolista", "atleta", "biologo", "biologa", "fotografo", "fotografa",
+    "ator", "atriz", "musico", "geologo", "geologa", "juiz", "juiza", "delegado", "delegada",
+    "bibliotecario", "bibliotecaria", "garimpeiro", "tatuador", "tatuadora",
+    "comissario de bordo", "comissario de voo", "aeromoca",
     "cientista de dados", "analista de dados", "analista de sistemas", "analista de rh",
     "analista financeiro", "administrador de redes", "tecnico de informatica", "suporte de ti",
   ];
@@ -157,16 +161,18 @@
     [["programador", "programadora", "desenvolvedor", "desenvolvedora", "cientista de dados", "analista de dados", "analista de sistemas", "administrador de redes", "tecnico de informatica", "suporte de ti", "designer", "jornalista"], "J"],
     [["pedreiro", "servente", "carpinteiro", "encanador", "pintor", "eletricista", "engenheiro", "engenheira", "arquiteto", "arquiteta"], "F"],
     [["vendedor", "vendedora", "balconista", "operador de caixa", "caixa de supermercado", "frentista", "gerente de loja", "gerente comercial", "estoquista", "repositor", "acougueiro"], "G"],
-    [["motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus", "caminhoneiro", "carreteiro", "motoboy", "entregador", "almoxarife", "operador de empilhadeira", "piloto"], "H"],
+    [["motorista", "motorista de aplicativo", "motorista de uber", "motorista de onibus", "caminhoneiro", "carreteiro", "motoboy", "entregador", "almoxarife", "operador de empilhadeira", "piloto", "comissario de bordo", "comissario de voo", "aeromoca"], "H"],
     [["cozinheiro", "cozinheira", "garcom", "garconete", "barman", "barista", "churrasqueiro", "pizzaiolo", "padeiro"], "I"],
     [["trabalhador rural", "trabalhadores rurais", "rurais", "tratorista", "boia fria", "vaqueiro", "peao", "agronomo", "veterinario", "veterinaria"], "A"],
+    [["garimpeiro"], "B"],
     [["bancario", "bancaria", "analista financeiro", "economista"], "K"],
     [["corretor", "corretor de imoveis"], "L"],
-    [["advogado", "advogada", "contador", "contadora"], "M"],
+    [["advogado", "advogada", "contador", "contadora", "biologo", "biologa", "geologo", "geologa", "fotografo", "fotografa"], "M"],
     [["telemarketing", "call center", "vigilante", "porteiro", "bombeiro", "faxineiro", "faxineira", "auxiliar de limpeza", "auxiliar administrativo", "assistente administrativo", "auxiliar de escritorio", "analista de rh", "recepcionista", "secretaria"], "N"],
-    [["policial"], "O"],
+    [["policial", "juiz", "juiza", "delegado", "delegada"], "O"],
     [["mecanico", "soldador", "marceneiro", "costureiro", "costureira", "operador de producao"], "C"],
-    [["cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista"], "S"],
+    [["jogador de futebol", "futebolista", "atleta", "ator", "atriz", "musico", "bibliotecario", "bibliotecaria"], "R"],
+    [["cabeleireiro", "cabeleireira", "barbeiro", "manicure", "esteticista", "tatuador", "tatuadora"], "S"],
   ];
 
   function normalizarTexto(texto) {
@@ -435,6 +441,31 @@
             }
           : null,
       };
+    }
+
+    // Evita responder silenciosamente a média geral do Centro-Oeste quando o usuário pergunta
+    // por uma profissão ou sujeito específico não mapeado (ex.: "quanto ganha um astronauta?").
+    const matchCargoAberto = norm.match(
+      /\b(?:quanto\s+(?:ganha|ganham|recebe|recebem)|salarios?\s+(?:medios?\s+)?(?:de|do|da)\s+(?:um|uma))\s+(?:um|uma)?\s*([a-z0-9]+(?:\s+[a-z0-9]+){0,3})/
+    );
+    if (
+      matchCargoAberto &&
+      !contemTermo(norm, ["homem", "mulher", "homens", "mulheres", ...TERMOS_RACA_PERFIL, ...TERMOS_ESCOLARIDADE_PERFIL]) &&
+      !TERMOS_SETORIAIS.some(([, termos]) => contemTermo(norm, termos))
+    ) {
+      const sujeito = matchCargoAberto[1].trim();
+      const sujeitoEhFiltro = /^(?:trabalhador|trabalhadora|pessoa|empregado|empregada|profissional|alguem|quem|no|na|em|df|go|mt|ms|centro|oeste|brasilia|goiania|cuiaba|campo|capital|interior|202[3-6])(?:\s|$)/.test(sujeito);
+      if (!sujeitoEhFiltro) {
+        return {
+          intencao: "cbo_restrito_lgpd",
+          titulo: "Ocupação Individual Não Disponível no Canal Público",
+          motivo:
+            `O canal público \`metra.json\` não publica salários por ocupação específica ('${sujeito}') por governança LGPD (k >= 5) ` +
+            "e não substitui silenciosamente um cargo pela média geral do Centro-Oeste. Para pesquisar ocupações CBO 2002 " +
+            "(ou validar se o cargo existe no catálogo oficial), utilize o Chat Analítico interno no Streamlit (`docker compose --profile painel up`).",
+          sugestaoCnae: null,
+        };
+      }
     }
 
     return null;

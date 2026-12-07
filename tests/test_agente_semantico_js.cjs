@@ -280,4 +280,13 @@ test("cobertura semântica ampliada: sinônimos, capitais, municípios, anos com
 
   const todasProf = responder("quero o maior salario entre todas as profissoes", publicado);
   assert.equal(todasProf.intencao, "cbo_restrito_lgpd");
+
+  // 9. Ocupações fora da lista anterior e sujeitos não mapeados nunca caem silenciosamente na média geral
+  const fut = responder("quanto ganha um jogador de futebol?", publicado);
+  assert.equal(fut.intencao, "cbo_restrito_lgpd");
+  assert.equal(fut.sugestaoCnae.codigo_secao, "R");
+
+  const astro = responder("quanto ganha um astronauta?", publicado);
+  assert.equal(astro.intencao, "cbo_restrito_lgpd");
+  assert.equal(astro.suportada, false);
 });
