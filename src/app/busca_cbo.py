@@ -497,6 +497,7 @@ SINONIMOS_CBO_OFICIAIS: dict[str, str] = {
     "351305": "Técnico administração",
     "351505": "Técnico secretariado secretária",
     "354605": "Corretor imóveis imobiliária corretagem",
+    "377110": "Jogador de futebol futebolista atleta",
     "411005": "Auxiliar escritório administrativo",
     "411010": "Assistente administrativo escritório",
     "413110": "Auxiliar contabilidade",

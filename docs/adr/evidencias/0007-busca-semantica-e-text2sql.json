@@ -1013,39 +1013,39 @@
   "experimento_4_latencias": {
     "repeticoes": 7,
     "indexacao_catalogo_cbo": {
-      "mediana_ms": 968.636,
-      "p95_ms": 1009.665,
-      "media_ms": 965.866,
-      "min_ms": 916.364,
-      "max_ms": 1009.665
+      "mediana_ms": 965.051,
+      "p95_ms": 1006.418,
+      "media_ms": 970.717,
+      "min_ms": 931.779,
+      "max_ms": 1006.418
     },
     "busca_lexica_por_consulta": {
-      "mediana_ms": 28.867,
-      "p95_ms": 32.354,
-      "media_ms": 28.614,
-      "min_ms": 25.368,
-      "max_ms": 38.802
+      "mediana_ms": 28.754,
+      "p95_ms": 33.53,
+      "media_ms": 28.529,
+      "min_ms": 25.051,
+      "max_ms": 36.77
     },
     "busca_vetorial_384d_numpy_por_consulta": {
-      "mediana_ms": 1.815,
-      "p95_ms": 2.204,
-      "media_ms": 1.808,
-      "min_ms": 1.346,
-      "max_ms": 2.575
+      "mediana_ms": 1.879,
+      "p95_ms": 2.422,
+      "media_ms": 1.839,
+      "min_ms": 1.345,
+      "max_ms": 2.62
     },
     "busca_vetorial_384d_duckdb_sql_por_consulta": {
-      "mediana_ms": 11.972,
-      "p95_ms": 13.271,
-      "media_ms": 11.905,
-      "min_ms": 9.82,
-      "max_ms": 16.31
+      "mediana_ms": 11.505,
+      "p95_ms": 13.514,
+      "media_ms": 11.532,
+      "min_ms": 9.657,
+      "max_ms": 15.595
     },
     "text_to_sql_end_to_end_por_pergunta": {
-      "mediana_ms": 18.102,
-      "p95_ms": 124.882,
-      "media_ms": 39.434,
-      "min_ms": 9.694,
-      "max_ms": 134.445
+      "mediana_ms": 21.858,
+      "p95_ms": 118.965,
+      "media_ms": 38.568,
+      "min_ms": 9.297,
+      "max_ms": 126.216
     }
   }
 }

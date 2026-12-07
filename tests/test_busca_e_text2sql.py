@@ -486,6 +486,51 @@ class TextToSQLEIntegracaoGoldTest(unittest.TestCase):
         idx_qtd_dist = resp_cbo_max.colunas.index("qtd_salarios_validos")
         self.assertTrue(all(linha[idx_qtd_dist] >= 5 for linha in resp_cbo_max.linhas))
 
+    def test_ocupacao_aberta_recusa_inexistentes_e_locais_fora_centro_oeste(self) -> None:
+        # 1. Ocupações válidas fora da lista fixa devem resolver CBO real sem cair na média geral
+        resp_fut = self.assistente.responder(self.conn, "quanto ganha um jogador de futebol?")
+        self.assertTrue(resp_fut.suportada)
+        self.assertEqual(resp_fut.intencao, "cbo_ocupacao")
+        self.assertEqual(resp_fut.ocupacoes_resolvidas[0]["codigo_cbo"], "377110")
+        self.assertEqual(resp_fut.linhas[0][0], "377110")
+
+        resp_bio = self.assistente.responder(self.conn, "quanto ganha um biologo?")
+        self.assertTrue(resp_bio.suportada)
+        self.assertEqual(resp_bio.intencao, "cbo_ocupacao")
+        self.assertEqual(resp_bio.ocupacoes_resolvidas[0]["codigo_cbo"], "221105")
+        self.assertEqual(resp_bio.linhas[0][0], "221105")
+
+        # 2. Match exato (100%) descarta vizinhos secundários ruidosos e preserva a ordem de similaridade
+        resp_ator = self.assistente.responder(self.conn, "quanto ganha um ator?")
+        self.assertTrue(resp_ator.suportada)
+        self.assertEqual(resp_ator.intencao, "cbo_ocupacao")
+        self.assertEqual(resp_ator.ocupacoes_resolvidas[0]["codigo_cbo"], "262505")
+        self.assertEqual(resp_ator.linhas[0][0], "262505")
+
+        # 3. Ocupações inexistentes / fora da CBO jamais caem silenciosamente na média geral do Centro-Oeste
+        for pergunta_inexistente in (
+            "quanto ganha um astronauta?",
+            "quanto ganha um jedi?",
+            "quanto ganha um youtuber?",
+            "qual o salario de uma batata frita?",
+            "qual o maior salario registrado de um astronauta?",
+        ):
+            resp = self.assistente.responder(self.conn, pergunta_inexistente)
+            self.assertFalse(resp.suportada, f"Deveria recusar: {pergunta_inexistente}")
+            self.assertEqual(resp.intencao, "nao_suportada")
+            self.assertEqual(resp.linhas, [])
+
+        # 4. UFs e locais fora do Centro-Oeste são recusados explicitamente
+        for pergunta_fora in (
+            "qual o salario medio em Sao Paulo?",
+            "quantas admissoes teve no Rio de Janeiro?",
+            "saldo de empregos na Bahia",
+        ):
+            resp = self.assistente.responder(self.conn, pergunta_fora)
+            self.assertFalse(resp.suportada, f"Deveria recusar local fora do CO: {pergunta_fora}")
+            self.assertEqual(resp.intencao, "nao_suportada")
+            self.assertEqual(resp.linhas, [])
+
 
 if __name__ == "__main__":
     unittest.main()
